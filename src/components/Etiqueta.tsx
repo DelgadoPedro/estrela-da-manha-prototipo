@@ -1,5 +1,35 @@
+import { useEffect, useId, useRef, useState } from 'react';
 import type { Modalidade, StatusAluno } from '../data/tipos';
 import { CURTO_MODALIDADE } from '../data/tipos';
+import { Icone } from './Icone';
+
+/** Botão (i) que abre a lista do que está pendente (avaliação heurística, item 11). */
+export function InfoPendencias({ itens, nome }: { itens: string[]; nome: string }) {
+  const [aberto, setAberto] = useState(false);
+  const id = useId();
+  const caixa = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e: MouseEvent) => { if (!caixa.current?.contains(e.target as Node)) setAberto(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAberto(false); };
+    document.addEventListener('mousedown', fora); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', fora); document.removeEventListener('keydown', esc); };
+  }, [aberto]);
+  if (!itens.length) return null;
+  return (
+    <span className="info-pend" ref={caixa}>
+      <button type="button" className="info-pend-botao" aria-expanded={aberto} aria-controls={id} aria-label={`O que está pendente para ${nome}`} onClick={e => { e.stopPropagation(); setAberto(!aberto); }}>
+        <Icone nome="info" tam={18} />
+      </button>
+      {aberto && (
+        <span className="info-pend-caixa" id={id} role="status">
+          <b>Falta para completar</b>
+          <span className="info-pend-lista">{itens.map(i => <span key={i}>{i}</span>)}</span>
+        </span>
+      )}
+    </span>
+  );
+}
 
 export function EtiquetaModalidade({ m, texto }: { m: Modalidade; texto?: string }) {
   return <span className={`etiqueta etiqueta-${m}`}><i />{texto ?? CURTO_MODALIDADE[m]}</span>;

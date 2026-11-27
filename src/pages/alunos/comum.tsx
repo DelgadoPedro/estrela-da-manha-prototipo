@@ -20,6 +20,17 @@ export function juntarNomes(l: string[]) {
   if (l.length <= 1) return l[0] ?? '';
   return `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}`;
 }
+/** O que falta no cadastro do aluno: matrícula sem concluir e documentos pendentes. */
+export function pendenciasAluno(a: Aluno): string[] {
+  const l: string[] = [];
+  if (a.rascunho) {
+    const total = a.modalidade === 'infantil' ? 6 : 5;
+    l.push(`Matrícula sem concluir: parou na etapa ${a.rascunho.etapa} de ${total}`);
+  }
+  for (const x of a.documentos) if (x.situacao === 'Pendente' && !(x.nome.startsWith('CPF') && a.cpf)) l.push(x.nome);
+  if (!a.cpf && !a.documentos.some(x => x.nome.startsWith('CPF da criança'))) l.push('CPF da criança');
+  return l;
+}
 export function linhaIrmao(a: Aluno, turmas: Turma[]) {
   const t = turmaPrincipal(a, turmas);
   return t ? `${a.nome} · ${rotuloEtiquetaTurma(t)}` : a.nome;

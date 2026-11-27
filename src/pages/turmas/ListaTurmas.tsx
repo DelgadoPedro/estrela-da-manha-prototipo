@@ -32,11 +32,13 @@ export default function ListaTurmas() {
   const vis = lista.filter(t => sel.includes(t.id));
   const todos = lista.length > 0 && vis.length === lista.length;
   const alvo = s.turmas.filter(t => sel.includes(t.id));
+  const alvoAtivas = alvo.filter(t => t.ativa);
   const trocar = (r: string) => { const k = Object.keys(FILTROS).find(x => FILTROS[x].rotulo === r) ?? 'todos'; setSel([]); nav(`/turmas/lista/${k}`); };
   const limpar = () => { setBusca(''); setStatus('Todos'); setSel([]); if (filtro !== 'todos') nav('/turmas/lista/todos'); };
   const desativar = (data: string, motivo: string) => {
-    d({ t: 'desativarTurmas', ids: sel, data, motivo });
-    aviso(sel.length === 1 ? `${alvo[0].nome} desativada` : `${sel.length} turmas desativadas`);
+    const ids = alvoAtivas.map(t => t.id);
+    d({ t: 'desativarTurmas', ids, data, motivo });
+    aviso(ids.length === 1 ? `${alvoAtivas[0].nome} desativada` : `${ids.length} turmas desativadas`);
     setSel([]); setJanela(null);
   };
   const apagar = () => {
@@ -66,7 +68,7 @@ export default function ListaTurmas() {
           <strong>{plural(sel.length, 'turma selecionada', 'turmas selecionadas')}</strong>
           {sel.length > 1 && <span className="faixa-dica">Para remover, marque uma turma só.</span>}
           <span className="espaco" />
-          <Botao tipo="secundario" icone="arquivar" onClick={() => setJanela('desativar')}>Desativar</Botao>
+          {alvoAtivas.length > 0 && <Botao tipo="secundario" icone="arquivar" onClick={() => setJanela('desativar')}>Desativar</Botao>}
           <Botao tipo="perigo" className="remover-faixa" icone="lixeira" disabled={sel.length > 1} onClick={() => setJanela('remover')}>Remover</Botao>
           <Botao tipo="discreto" onClick={() => setSel([])}>Cancelar seleção</Botao>
         </div>
@@ -102,7 +104,7 @@ export default function ListaTurmas() {
         </div>
         <div className="tabela-rodape">Mostrando {lista.length} de {plural(daModalidade.length, 'turma', 'turmas')}</div>
       </div>
-      {janela === 'desativar' && <JanelaDesativarTurmas turmas={alvo} fechar={() => setJanela(null)} confirmar={desativar} />}
+      {janela === 'desativar' && <JanelaDesativarTurmas turmas={alvoAtivas}fechar={() => setJanela(null)} confirmar={desativar} />}
       {janela === 'remover' && alvo[0] && <JanelaRemoverTurma turma={alvo[0]} fechar={() => setJanela(null)} desativar={desativar} apagar={apagar} />}
     </Pagina>
   );

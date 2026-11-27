@@ -5,9 +5,9 @@ import { BarraCaminho, Pagina } from '../../components/Layout';
 import { Botao } from '../../components/Botao';
 import { CaixaSelecao } from '../../components/Campo';
 import { CampoBusca, Filtro } from '../../components/Lista';
-import { EtiquetaModalidade, EtiquetaStatus } from '../../components/Etiqueta';
+import { EtiquetaModalidade, EtiquetaStatus, InfoPendencias } from '../../components/Etiqueta';
 import { Icone } from '../../components/Icone';
-import { JanelaDesativar, JanelaRemover, turmaPrincipal } from './comum';
+import { JanelaDesativar, JanelaRemover, pendenciasAluno, turmaPrincipal } from './comum';
 import { hoje } from '../../utils/datas';
 import { CURTO_MODALIDADE } from '../../data/tipos';
 import type { Aluno } from '../../data/tipos';
@@ -108,7 +108,7 @@ export default function ListaAlunos() {
                   <td><Link className="link-nome" to={destino(a)}>{a.nome}</Link></td>
                   <td><EtiquetaModalidade m={a.modalidade} /></td>
                   <td>{linhaTurma(a)}</td>
-                  <td><EtiquetaStatus status={a.status} /></td>
+                  <td><span className="status-com-info"><EtiquetaStatus status={a.status} />{a.status === 'Pendente' && <InfoPendencias nome={a.nome} itens={pendenciasAluno(a)} />}</span></td>
                   <td><Link className="seta-linha" to={destino(a)} aria-label={`Abrir ficha de ${a.nome}`}><Icone nome="avancar" tam={18} /></Link></td>
                 </tr>
               ))}

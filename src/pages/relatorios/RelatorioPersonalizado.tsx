@@ -30,6 +30,8 @@ export default function RelatorioPersonalizado() {
   const [anoSel, setAnoSel] = useState(String(ano));
   const [semestre, setSemestre] = useState('2º semestre');
   const [mes, setMes] = useState('Todos os meses');
+  const [alunoId, setAlunoId] = useState('');
+  const alunosOp = s.alunos.filter(a => a.status !== 'Inativo').sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
   const [incluir, setIncluir] = useState(['Nome e idade', 'Presença por dia', 'Espaço para assinatura']);
   const [formato, setFormato] = useState<'PDF' | 'Excel'>('PDF');
   const [salvarAtalho, setSalvarAtalho] = useState(false);
@@ -37,7 +39,8 @@ export default function RelatorioPersonalizado() {
   const turma = turmasOp.find(t => t.id === turmaId) ?? turmasOp[0];
   const periodo = `${mes === 'Todos os meses' ? semestre : mes} de ${anoSel}`;
   const nomeTipo = O_QUE.find(o => o.v === tipo)!.t;
-  const params = { tipo, turmaId: turma?.id, periodo, incluir, formato, de: '/relatorios/personalizado', modalidade: tipoTurma === 'Todas' ? 'Todos' : (POR_MOD[tipoTurma] ? NOME_MODALIDADE[POR_MOD[tipoTurma] as Modalidade] : 'Todos') };
+  const comAluno = tipo === 'declaracoes';
+  const params = { tipo, turmaId: turma?.id, periodo, incluir, formato, de: '/relatorios/personalizado', aluno: comAluno ? alunoId : undefined, modalidade: tipoTurma === 'Todas' ? 'Todos' : (POR_MOD[tipoTurma] ? NOME_MODALIDADE[POR_MOD[tipoTurma] as Modalidade] : 'Todos') };
   const fixado = s.atalhosHome.includes('personalizado');
   const fixar = () => {
     if (fixado) { d({ t: 'atalhosHome', ids: s.atalhosHome.filter(i => i !== 'personalizado') }); return; }
@@ -67,6 +70,7 @@ export default function RelatorioPersonalizado() {
               <CampoSelect rotulo="Turma" obrigatorio valor={turma?.id ?? ''} onChange={setTurmaId} opcoes={turmasOp.map(t => ({ v: t.id, t: t.nome }))} />
             </div>
           )}
+          {comAluno && <CampoSelect rotulo="Aluno" obrigatorio vazio="Escolha o aluno" valor={alunoId} onChange={setAlunoId} opcoes={alunosOp.map(a => ({ v: a.id, t: a.nome }))} />}
           <div className="linha-3">
             <CampoSelect rotulo="Ano" obrigatorio valor={anoSel} onChange={setAnoSel} opcoes={[String(ano), String(ano - 1)]} />
             <CampoSelect rotulo="Semestre" obrigatorio valor={semestre} onChange={setSemestre} opcoes={['1º semestre', '2º semestre']} />
@@ -84,11 +88,12 @@ export default function RelatorioPersonalizado() {
           <dl>
             <div><dt>Relatório</dt><dd>{nomeTipo}</dd></div>
             {comTurma && <div><dt>Turma</dt><dd>{turma?.nome}</dd></div>}
+            {comAluno && <div><dt>Aluno</dt><dd>{alunosOp.find(a => a.id === alunoId)?.nome ?? 'Escolha o aluno'}</dd></div>}
             <div><dt>Período</dt><dd>{periodo}</dd></div>
           </dl>
           <GrupoOpcoes rotulo="Formato do arquivo" valor={formato} onChange={setFormato} opcoes={['PDF', 'Excel']} />
           <div className="seu-acoes">
-            <Botao icone="baixar" largo disabled={comTurma && !turma} onClick={() => { gerar(params); nav('/relatorios/pronto'); }}>Baixar relatório</Botao>
+            <Botao icone="baixar" largo disabled={(comTurma && !turma) || (comAluno && !alunoId)} onClick={() => { gerar(params); nav('/relatorios/pronto'); }}>Baixar relatório</Botao>
             <Botao tipo="secundario" icone="imprimir" largo onClick={() => window.print()}>Imprimir</Botao>
             <Botao tipo="discreto" icone="estrela" largo onClick={() => setSalvarAtalho(true)}>Salvar como atalho</Botao>
           </div>

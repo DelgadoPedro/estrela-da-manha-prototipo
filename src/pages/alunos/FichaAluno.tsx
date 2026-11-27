@@ -5,10 +5,10 @@ import { useStore } from '../../store/store';
 import { BarraCaminho, Pagina } from '../../components/Layout';
 import { Botao } from '../../components/Botao';
 import { Abas } from '../../components/Lista';
-import { EtiquetaModalidade, EtiquetaPendente, EtiquetaStatus } from '../../components/Etiqueta';
+import { EtiquetaModalidade, EtiquetaPendente, EtiquetaStatus, InfoPendencias } from '../../components/Etiqueta';
 import { Icone } from '../../components/Icone';
 import { FotoPadrao } from '../../components/Ilustracao';
-import { linhaIrmao, rotuloEtiquetaTurma, turmasDoAluno } from './comum';
+import { linhaIrmao, pendenciasAluno, rotuloEtiquetaTurma, turmasDoAluno } from './comum';
 import { frequenciaAluno } from '../../data/turmas';
 import { idadeTexto } from '../../utils/datas';
 import { FichaEdInfantil } from '../../print/FichaEdInfantil';
@@ -45,7 +45,7 @@ export default function FichaAluno() {
   const imprimir = () => (aluno.modalidade === 'infantil' ? setImprimindo(true) : nav(`/alunos/${aluno.id}/modelo`));
   const inativo = aluno.status === 'Inativo';
   return (
-    <Pagina fixa className={`ficha ${inativo ? 'com-faixa' : ''}`}>
+    <Pagina className={`ficha ${inativo ? 'com-faixa' : ''}`}>
       <BarraCaminho voltar="/alunos">
         {inativo && <Botao tipo="secundario" onClick={() => { d({ t: 'reativarAluno', id: aluno.id }); aviso(`${aluno.nome} foi reativado`); }}>Reativar aluno</Botao>}
       </BarraCaminho>
@@ -53,7 +53,7 @@ export default function FichaAluno() {
       <section className="ficha-topo">
         <FotoPadrao />
         <div className="ficha-id">
-          <div className="ficha-nome"><h1>{aluno.nome}</h1><EtiquetaStatus status={aluno.status} /></div>
+          <div className="ficha-nome"><h1>{aluno.nome}</h1><EtiquetaStatus status={aluno.status} />{aluno.status !== 'Inativo' && <InfoPendencias nome={aluno.nome} itens={pendenciasAluno(aluno)} />}</div>
           <p>{idadeTexto(aluno.nascimento)}</p>
           <div className="etiquetas">
             {turmas.length === 0 && <EtiquetaModalidade m={aluno.modalidade} />}

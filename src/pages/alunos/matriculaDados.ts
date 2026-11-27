@@ -10,16 +10,17 @@ export const ESCOLARIDADE = ['Não estudou', 'Fundamental incompleto', 'Fundamen
 export const PARENTESCOS = ['Mãe', 'Avó', 'Tia', 'Madrasta', 'Responsável legal', 'Outro'];
 
 export function formInicial(m: Modalidade): DadosForm {
-  const base = { modalidade: m, temIrmao: 'Não', irmaoId: '', usarMesmos: false, dataMatricula: hoje(), responsavelMatricula: 'Mariana Souza', turma: '', autorizadosExtra: [], familiaExtra: [], imagem: '', observacoes: '' };
+  // Nenhuma pergunta começa respondida: a pessoa sempre escolhe (avaliação heurística, item 9).
+  const base = { modalidade: m, temIrmao: '', irmaoId: '', usarMesmos: false, dataMatricula: hoje(), responsavelMatricula: 'Mariana Souza', turma: '', autorizadosExtra: [], familiaExtra: [], imagem: '', observacoes: '' };
   if (m === 'infantil') return { ...base, nome: '', sexo: '', nascimento: '', sus: '', registro: '', cor: '',
-    maeNome: '', maeParentesco: 'Mãe', maeNasc: '', maeTel: '', maeRG: '', maeCPF: '', maeEC: '', maeEsc: '', maeCor: '', maeProf: '', maeLocal: '', maeHor: '', maeRenda: '', maeEmerg: true, maeBusca: true,
-    paiInfo: 'Sim', paiNome: '', paiNasc: '', paiTel: '', paiRG: '', paiCPF: '', paiEC: '', paiEsc: '', paiCor: '', paiProf: '', paiLocal: '', paiHor: '', paiRenda: '', paiEmerg: false, paiBusca: false,
-    endereco: '', ubs: '', deficiencia: 'Não', deficienciaQual: '', convulsao: 'Não', convulsaoQual: '', restricao: 'Não', restricaoQual: '', medicamento: 'Não', medicamentoQual: '', alergia: 'Não', alergiaQual: '', cirurgia: 'Não', cirurgiaQual: '', problema: 'Não', problemaQual: '',
+    maeNome: '', maeParentesco: '', maeNasc: '', maeTel: '', maeRG: '', maeCPF: '', maeEC: '', maeEsc: '', maeCor: '', maeProf: '', maeLocal: '', maeHor: '', maeRenda: '', maeEmerg: false, maeBusca: false,
+    paiInfo: '', paiNome: '', paiNasc: '', paiTel: '', paiRG: '', paiCPF: '', paiEC: '', paiEsc: '', paiCor: '', paiProf: '', paiLocal: '', paiHor: '', paiRenda: '', paiEmerg: false, paiBusca: false,
+    endereco: '', ubs: '', deficiencia: '', deficienciaQual: '', convulsao: '', convulsaoQual: '', restricao: '', restricaoQual: '', medicamento: '', medicamentoQual: '', alergia: '', alergiaQual: '', cirurgia: '', cirurgiaQual: '', problema: '', problemaQual: '',
     edfisica: '', fluor: '' };
   return { ...base, nome: '', nascimento: '', rg: '', cpf: '', endereco: '', estuda: '', escola: '', serie: '',
-    respParentesco: '', respParentescoQual: '', respNome: '', respNasc: '', respTel: '', respRecado: '', respRG: '', respCPF: '', respProf: '', respLocal: '', respHor: '', respEmerg: true, respBusca: true, respEsc: '',
+    respParentesco: '', respParentescoQual: '', respNome: '', respNasc: '', respTel: '', respRecado: '', respRG: '', respCPF: '', respProf: '', respLocal: '', respHor: '', respEmerg: false, respBusca: false, respEsc: '',
     beneficios: [], beneficiosQual: '',
-    deficiencia: 'Não', deficienciaQual: '', aprendizagem: 'Não', aprendizagemQual: '', fala: ['Não'], convulsao: 'Não', refeicoes: [], alergia: 'Não', alergiaQual: '', medicamento: 'Não', medicamentoQual: '', respiratoria: ['Não'],
+    deficiencia: '', deficienciaQual: '', aprendizagem: '', aprendizagemQual: '', fala: [], convulsao: '', refeicoes: [], alergia: '', alergiaQual: '', medicamento: '', medicamentoQual: '', respiratoria: [],
     cursos: [], cursosQual: '', sozinho: '', respAssina: '' };
 }
 

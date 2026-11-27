@@ -41,14 +41,14 @@ export default function RelatoriosInicio() {
   const [mudar, setMudar] = useState<AtalhoRel | null>(null);
   const [tirar, setTirar] = useState<AtalhoRel | null>(null);
   return (
-    <Pagina fixa className={`relatorios-inicio ${editando ? 'editando' : ''}`}>
+    <Pagina className={`relatorios-inicio ${editando ? 'editando' : ''}`}>
       <BarraCaminho onVoltar={() => (editando ? setEditando(false) : nav('/'))} />
       <div className="linha-titulo">
         <div>
           <h1 className="titulo-40">Relatórios</h1>
-          <p className="subtitulo-18">{editando ? 'Mude ou tire os atalhos que você não usa mais' : 'Escolha um atalho para gerar o relatório na hora'}</p>
+          <p className="subtitulo-18">{editando ? 'Mude ou tire os atalhos que você não usa mais' : 'Use um atalho ou escolha na lista de todos os relatórios'}</p>
         </div>
-        {editando ? <Botao icone="documento" onClick={() => setEditando(false)}>Concluir edição</Botao> : <Botao icone="relatorios" para="/relatorios/personalizado">Relatório personalizado</Botao>}
+        {editando && <Botao icone="documento" onClick={() => setEditando(false)}>Concluir edição</Botao>}
       </div>
       {editando && <CaixaAviso icone="info" texto="Toque em Mudar para trocar o relatório do atalho, ou em Tirar para tirá-lo desta tela." />}
       <div className="atalhos-area">
@@ -82,11 +82,34 @@ export default function RelatoriosInicio() {
           </div>
         </div>
       </div>
+      {!editando && (
+        <section className="todos-relatorios" aria-labelledby="todos-rel-titulo">
+          <h2 id="todos-rel-titulo"><Icone nome="relatorios" tam={22} />Todos os relatórios</h2>
+          <ul>
+            {CATALOGO.map(c => (
+              <li key={c.tipo}>
+                <button type="button" className="rel-linha" onClick={() => setGerarTipo(c.tipo)}>
+                  <span className="rel-icone"><Icone nome={c.icone} tam={24} /></span>
+                  <span className="rel-textos"><b>{c.nome}</b><small>{c.sub}</small></span>
+                  <Icone nome="avancar" tam={20} />
+                </button>
+              </li>
+            ))}
+            <li>
+              <button type="button" className="rel-linha" onClick={() => nav('/relatorios/personalizado')}>
+                <span className="rel-icone"><Icone nome="relatorios" tam={24} /></span>
+                <span className="rel-textos"><b>Relatório personalizado</b><small>Escolher o que entra no relatório</small></span>
+                <Icone nome="avancar" tam={20} />
+              </button>
+            </li>
+          </ul>
+        </section>
+      )}
       {gerarTipo && <JanelaGerar tipo={gerarTipo} fechar={() => setGerarTipo(null)} gerar={p => { gerar(p); nav('/relatorios/pronto'); }} />}
       {adicionar && <JanelaAdicionarAtalho fechar={() => setAdicionar(false)} />}
       {mudar && <JanelaMudar atalho={mudar} fechar={() => setMudar(null)} tirar={() => { setTirar(mudar); setMudar(null); }} />}
       {tirar && (
-        <JanelaConfirmacao titulo={`Tirar o atalho ${tirar.nome}?`} texto="O atalho some desta tela. Você ainda pode gerar esse relatório em Relatório personalizado." icone="lixeira" perigo fechar={() => setTirar(null)} largura={720}>
+        <JanelaConfirmacao titulo={`Tirar o atalho ${tirar.nome}?`} texto="O atalho some do topo. O relatório continua na lista de todos os relatórios." icone="lixeira" perigo fechar={() => setTirar(null)} largura={720}>
           <BotoesJanela>
             <Botao tipo="secundario" largo onClick={() => setTirar(null)}>Não, manter atalho</Botao>
             <Botao tipo="perigo-cheio" largo onClick={() => { d({ t: 'atalhosRel', lista: s.atalhosRel.filter(a => a.id !== tirar.id) }); aviso('Atalho tirado'); setTirar(null); }}>Sim, tirar atalho</Botao>

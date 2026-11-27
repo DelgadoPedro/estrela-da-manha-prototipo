@@ -28,6 +28,9 @@ export default function FormTurma() {
   const orig = useMemo<FormT>(() => (edit ? { modalidade: edit.modalidade, nome: edit.nome, professor: edit.professor, sala: edit.sala, observacoes: edit.observacoes, horarios: edit.horarios, inicio: edit.inicio, encerramento: edit.encerramento, vagas: edit.vagas } : vazio), [id]);
   const [f, setF] = useState<FormT>(orig);
   const [sair, setSair] = useState(false);
+  const [confirmarSalvar, setConfirmarSalvar] = useState(false);
+  const matriculados = edit ? s.alunos.filter(a => a.turmaIds.includes(edit.id)).length : 0;
+  const vagasPoucas = !!edit && f.vagas < matriculados;
   const set = <K extends keyof FormT>(k: K, v: FormT[K]) => setF(x => ({ ...x, [k]: v }));
   const mudou = JSON.stringify(f) !== JSON.stringify(orig);
   const voltarPara = edit ? `/turmas/${edit.id}` : `/turmas/lista/${de}`;
@@ -35,7 +38,9 @@ export default function FormTurma() {
   const nomeDuplicado = s.turmas.some(t => t.id !== edit?.id && norm(t.nome) === norm(f.nome) && !!f.nome.trim());
   const errosHora = f.horarios.filter(h => horaValida(h.inicio) && horaValida(h.fim) && h.fim <= h.inicio).map(h => h.dia);
   const erroFim = f.encerramento && dataValida(f.encerramento) && dataValida(f.inicio) && ordemData(f.encerramento) < ordemData(f.inicio);
-  const temErro = nomeDuplicado || errosHora.length > 0 || !!erroFim;
+  const temErro = nomeDuplicado || errosHora.length > 0 || !!erroFim || vagasPoucas;
+  const ROTULOS: Record<keyof FormT, string> = { modalidade: 'Modalidade', nome: 'Nome da turma', professor: 'Professor', sala: 'Sala ou local', observacoes: 'Observações', horarios: 'Dias e horários', inicio: 'Início das aulas', encerramento: 'Encerramento', vagas: 'Número de vagas' };
+  const mudancas = (Object.keys(ROTULOS) as (keyof FormT)[]).filter(k => JSON.stringify(f[k]) !== JSON.stringify(orig[k]));
   const completo = !!f.modalidade && !!f.nome.trim() && !!f.professor.trim() && f.horarios.length > 0 && f.horarios.every(h => horaValida(h.inicio) && horaValida(h.fim)) && dataValida(f.inicio) && f.vagas > 0;
   const pronto = completo && !temErro;
   const toggleDia = (dia: string) => set('horarios', f.horarios.some(h => h.dia === dia) ? f.horarios.filter(h => h.dia !== dia) : DIAS.map(x => x[1]).flatMap(n => { const ex = f.horarios.find(h => h.dia === n); return n === dia ? [{ dia, inicio: f.horarios[0]?.inicio ?? '', fim: f.horarios[0]?.fim ?? '' }] : ex ? [ex] : []; }));
@@ -53,7 +58,7 @@ export default function FormTurma() {
       nav(`/turmas/lista/${f.modalidade}`);
     }
   };
-  const status = temErro ? 'Corrija os campos em vermelho para cadastrar.' : edit ? (mudou ? 'Alterações ainda não salvas.' : 'Nenhuma alteração ainda.') : completo ? 'Tudo certo para cadastrar.' : 'Faltam campos com * para cadastrar.';
+  const status = temErro ? `Corrija os campos em vermelho para ${edit ? 'salvar' : 'cadastrar'}.` : edit ? (mudou ? 'Alterações ainda não salvas.' : 'Nenhuma alteração ainda.') : completo ? 'Tudo certo para cadastrar.' : 'Faltam campos com * para cadastrar.';
   const caminho = edit
     ? [{ nome: 'Turmas', para: '/turmas' }, { nome: FILTROS[edit.modalidade].caminho, para: `/turmas/lista/${edit.modalidade}` }, { nome: edit.nome, para: `/turmas/${edit.id}` }, { nome: 'Editar turma' }]
     : [{ nome: 'Turmas', para: '/turmas' }, { nome: 'Nova turma' }];
@@ -64,7 +69,7 @@ export default function FormTurma() {
         <h1 className="titulo-40 preto">{edit ? 'Editar turma' : 'Nova turma'}</h1>
         <p className="subtitulo-18 preto">{edit ? `${edit.nome} · ` : ''}Campos com * são obrigatórios.</p>
       </div>
-      <form className="cartao-form-turma" noValidate onSubmit={e => { e.preventDefault(); if (edit ? pronto && mudou : pronto) salvar(); }}>
+      <form className="cartao-form-turma" noValidate onSubmit={e => { e.preventDefault(); if (edit) { if (pronto && mudou) setConfirmarSalvar(true); } else if (pronto) salvar(); }}>
         <div className="form-turma-grade">
           <section>
             <h2>Sobre a turma</h2>
@@ -111,10 +116,13 @@ export default function FormTurma() {
             <div className="campo vagas">
               <span id="rot-vagas" className="campo-rotulo"><b>Número de vagas *</b></span>
               <div>
-                <button type="button" aria-label="Diminuir vagas" onClick={() => set('vagas', Math.max(0, f.vagas - 1))}>−</button>
-                <input className="caixa" aria-labelledby="rot-vagas" inputMode="numeric" value={f.vagas} onChange={e => set('vagas', Number(e.target.value.replace(/\D/g, '')) || 0)} />
+                <button type="button" aria-label="Diminuir vagas" disabled={f.vagas <= Math.max(0, matriculados)} onClick={() => set('vagas', Math.max(matriculados, f.vagas - 1))}>−</button>
+                <input className={`caixa ${vagasPoucas ? 'erro' : ''}`} aria-labelledby="rot-vagas" aria-invalid={vagasPoucas || undefined} aria-describedby={edit ? 'vagas-m' : undefined} inputMode="numeric" value={f.vagas} onChange={e => set('vagas', Number(e.target.value.replace(/\D/g, '')) || 0)} />
                 <button type="button" aria-label="Aumentar vagas" onClick={() => set('vagas', f.vagas + 1)}>+</button>
               </div>
+              {vagasPoucas
+                ? <p className="campo-erro" id="vagas-m">A turma tem {matriculados} {matriculados === 1 ? 'aluno' : 'alunos'}. O número de vagas não pode ser menor que isso.</p>
+                : edit && <p className="campo-ajuda" id="vagas-m">{matriculados} {matriculados === 1 ? 'aluno matriculado' : 'alunos matriculados'} hoje.</p>}
             </div>
           </section>
         </div>
@@ -125,6 +133,15 @@ export default function FormTurma() {
           <Botao submit disabled={edit ? !(pronto && mudou) : !pronto}>{edit ? 'Salvar alterações' : 'Cadastrar turma'}</Botao>
         </footer>
       </form>
+      {confirmarSalvar && edit && (
+        <JanelaConfirmacao titulo={`Salvar alterações em ${edit.nome}?`} texto={`${matriculados} ${matriculados === 1 ? 'aluno está' : 'alunos estão'} nesta turma e vão ver as mudanças. Você mudou:`} icone="salvar" fechar={() => setConfirmarSalvar(false)} largura={640}>
+          <ul className="lista-compacta">{mudancas.map(k => <li key={k}>{ROTULOS[k]}</li>)}</ul>
+          <BotoesJanela>
+            <Botao tipo="secundario" largo onClick={() => setConfirmarSalvar(false)}>Continuar editando</Botao>
+            <Botao largo icone="salvar" onClick={() => { setConfirmarSalvar(false); salvar(); }}>Salvar alterações</Botao>
+          </BotoesJanela>
+        </JanelaConfirmacao>
+      )}
       {sair && (
         <JanelaConfirmacao titulo={edit ? 'Sair sem salvar?' : 'Sair sem cadastrar?'} texto={edit ? 'Você mudou dados da turma. Se sair agora, as mudanças não serão guardadas.' : 'Você já preencheu dados da nova turma. Se sair agora, eles não serão guardados.'} icone="alerta" fechar={() => setSair(false)} largura={640}>
           <BotoesJanela>

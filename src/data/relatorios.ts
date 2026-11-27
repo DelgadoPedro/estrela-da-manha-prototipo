@@ -88,14 +88,18 @@ export function gerarRelatorio(p: ParamsRelatorio, alunos: Aluno[], turmas: Turm
       return pronto('Prestação de contas', `Prestação de contas · ${periodo}`, `Prestacao-de-Contas_${arquivoSeguro(periodo)}`, ['Modalidade', 'Turmas ativas', 'Alunos ativos'], linhas);
     }
     case 'autorizacoes': {
-      const lista = alunos.filter(a => a.status !== 'Inativo').sort(porNome);
-      return pronto('Autorizações de retirada', `Autorizações de retirada · ${lista.length} alunos`, 'Autorizacoes-de-Retirada', ['Criança', 'Pode buscar', 'Documento'],
+      const lista = alunos.filter(a => a.status !== 'Inativo' && (!p.aluno || a.id === p.aluno)).sort(porNome);
+      const um = p.aluno && lista[0];
+      return pronto('Autorizações de retirada', um ? `Autorizações de retirada · ${lista[0].nome}` : `Autorizações de retirada · ${lista.length} alunos`, um ? `Autorizacoes_${arquivoSeguro(lista[0].nome)}` : 'Autorizacoes-de-Retirada', ['Criança', 'Pode buscar', 'Documento'],
         lista.flatMap(a => a.autorizados.map(x => [a.nome, `${x.nome} (${x.parentesco})`, x.documento])));
     }
     default: {
-      const lista = alunos.filter(a => a.status === 'Ativo' && (!p.aluno || a.id === p.aluno)).sort(porNome);
-      return pronto('Declaração de matrícula', `Declaração de matrícula · ${lista.length} alunos`, 'Declaracoes-de-Matricula', ['Aluno', 'Modalidade', 'Turmas', 'Data'],
-        lista.map(a => [a.nome, CURTO_MODALIDADE[a.modalidade], nomesTurmas(a, turmas), hoje()]));
+      const lista = alunos.filter(a => a.status !== 'Inativo' && (!p.aluno || a.id === p.aluno)).sort(porNome);
+      const um = p.aluno && lista[0];
+      const quando = periodo ? ` · ${periodo}` : '';
+      return pronto('Declaração de matrícula', um ? `Declaração de matrícula · ${lista[0].nome}${quando}` : `Declaração de matrícula · ${lista.length} alunos${quando}`,
+        um ? `Declaracao-de-Matricula_${arquivoSeguro(lista[0].nome)}_${arquivoSeguro(periodo)}` : 'Declaracoes-de-Matricula', ['Aluno', 'Modalidade', 'Turmas', 'Período', 'Emitida em'],
+        lista.map(a => [a.nome, CURTO_MODALIDADE[a.modalidade], nomesTurmas(a, turmas), periodo || '-', hoje()]));
     }
   }
 }

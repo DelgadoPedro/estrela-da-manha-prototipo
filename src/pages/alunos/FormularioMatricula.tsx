@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { novoId, useStore } from '../../store/store';
 import { BarraCaminho, Pagina } from '../../components/Layout';
 import { Botao } from '../../components/Botao';
@@ -8,7 +8,7 @@ import { IndicadorEtapas, SalvoAuto } from '../../components/Lista';
 import { EtiquetaModalidade } from '../../components/Etiqueta';
 import { NOME_MODALIDADE } from '../../data/tipos';
 import type { DadosForm, Modalidade } from '../../data/tipos';
-import { dataValida, idade, idadeTexto, mascaraData, mascaraTelefone } from '../../utils/datas';
+import { dataValida, idade, idadeTexto, mascaraCPF, mascaraData, mascaraRG, mascaraTelefone } from '../../utils/datas';
 import { CORES, ESCOLARIDADE, ESTADO_CIVIL, ETAPAS_CONTRATURNO, ETAPAS_INFANTIL, PARENTESCOS, autorizadosAuto, familiaAuto, formInicial, montarAluno, parentescoResp, reais, rendaFamilia } from './matriculaDados';
 import { linhaIrmao } from './comum';
 
@@ -47,18 +47,26 @@ function Formulario() {
   useEffect(() => { if (!rascunhoId) dispatch({ t: 'andamento', andamento: { modalidade: mod, etapa, dados: f } }); }, [etapa, f]);
 
   // Campos reutilizados
-  const T = (k: string, rotulo: string, o: { obrigatorio?: boolean; pendente?: boolean; mascara?: (v: string) => string; ajuda?: string; className?: string } = {}) =>
+  const T = (k: string, rotulo: string, o: { obrigatorio?: boolean; pendente?: boolean; mascara?: (v: string) => string; ajuda?: string; className?: string; placeholder?: string } = {}) =>
     <Campo rotulo={rotulo} valor={f[k] ?? ''} onChange={v => set(k, v)} erro={erros[k]} {...o} />;
   const S = (k: string, rotulo: string, opcoes: string[], o: { obrigatorio?: boolean; className?: string } = {}) =>
     <CampoSelect rotulo={rotulo} valor={f[k] ?? ''} onChange={v => set(k, v)} opcoes={opcoes} vazio="" erro={erros[k]} {...o} />;
+  // Em perguntas de várias respostas, "Não" (ou "Não recebe") não convive com as outras opções.
+  const EXCLUSIVAS = ['Não', 'Não recebe'];
+  const exclusivo = (antes: string[], depois: string[]) => {
+    const nova = depois.find(v => !antes.includes(v));
+    if (nova && EXCLUSIVAS.includes(nova)) return [nova];
+    return nova ? depois.filter(v => !EXCLUSIVAS.includes(v)) : depois;
+  };
   const O = (k: string, rotulo: string, opcoes: (string | { v: string; t: string; disabled?: boolean })[], o: { obrigatorio?: boolean; varias?: boolean; className?: string } = {}) =>
-    <GrupoOpcoes rotulo={rotulo} valor={f[k] ?? (o.varias ? [] : '')} onChange={v => set(k, v)} opcoes={opcoes} erro={erros[k]} {...o} />;
-  const SimQual = (k: string, rotulo: string, qualRotulo = 'Qual ou quais?') => (
+    <GrupoOpcoes rotulo={rotulo} valor={f[k] ?? (o.varias ? [] : '')} onChange={v => set(k, o.varias ? exclusivo(f[k] ?? [], v) : v)} opcoes={opcoes} erro={erros[k]} {...o} />;
+  const SimQual = (k: string, rotulo: string, qualRotulo = 'Qual ou quais?', ajuda?: string) => (
     <div className="pergunta" key={k}>
-      {O(k, rotulo, SN)}
-      {f[k] === 'Sim' && T(`${k}Qual`, qualRotulo, { obrigatorio: true })}
+      {O(k, rotulo, SN, { obrigatorio: true })}
+      {f[k] === 'Sim' && T(`${k}Qual`, qualRotulo, { obrigatorio: true, ajuda })}
     </div>
   );
+  const AJUDA_LISTA = 'Escreva todas, separadas por vírgula.';
   const Check = (k: string, rotulo: string) => <CaixaSelecao marcada={!!f[k]} onChange={v => set(k, v)} rotulo={rotulo} />;
   const ajudaIdade = (k: string) => { const i = idade(f[k]); return i !== null ? `${idadeTexto(f[k])}.` : undefined; };
 
@@ -77,7 +85,7 @@ function Formulario() {
   };
   const blocoIrmao = (
     <>
-      {O('temIrmao', 'Tem irmão ou irmã matriculado na ONG?', SN)}
+      {O('temIrmao', 'Tem irmão ou irmã matriculado na ONG?', SN, { obrigatorio: true })}
       {f.temIrmao === 'Sim' && (
         <div className="bloco-irmao">
           <CampoSelect rotulo="Irmão ou irmã" obrigatorio valor={f.irmaoId} vazio="" erro={erros.irmaoId} opcoes={opcoesIrmao} onChange={v => setV({ irmaoId: v, usarMesmos: false })} className="meia" />
@@ -100,16 +108,16 @@ function Formulario() {
     const data = (k: string) => { if (f[k] && !dataValida(f[k])) e[k] = 'Escreva a data no formato dd/mm/aaaa.'; };
     if (infantil) {
       if (etapa === 1) { req('nome'); req('sexo', ESCOLHA); req('nascimento'); data('nascimento'); }
-      if (etapa === 2) { if (f.temIrmao === 'Sim') req('irmaoId', ESCOLHA); req('maeNome'); req('maeParentesco', ESCOLHA); req('maeTel'); data('maeNasc'); }
-      if (etapa === 3 && f.paiInfo === 'Sim') { req('paiNome'); data('paiNasc'); }
+      if (etapa === 2) { req('temIrmao', ESCOLHA); if (f.temIrmao === 'Sim') req('irmaoId', ESCOLHA); req('maeNome'); req('maeParentesco', ESCOLHA); req('maeTel'); data('maeNasc'); }
+      if (etapa === 3) { req('paiInfo', ESCOLHA); if (f.paiInfo === 'Sim') { req('paiNome'); data('paiNasc'); } }
       if (etapa === 4) req('endereco');
-      if (etapa === 5) for (const k of ['deficiencia', 'restricao', 'medicamento', 'alergia', 'cirurgia', 'problema']) if (f[k] === 'Sim') req(`${k}Qual`);
+      if (etapa === 5) { req('convulsao', ESCOLHA); for (const k of ['deficiencia', 'restricao', 'medicamento', 'alergia', 'cirurgia', 'problema']) { req(k, ESCOLHA); if (f[k] === 'Sim') req(`${k}Qual`); } }
       if (etapa === 6) { req('edfisica', ESCOLHA); req('fluor', ESCOLHA); req('imagem', ESCOLHA); req('turma', ESCOLHA); req('dataMatricula'); data('dataMatricula'); }
     } else {
       if (etapa === 1) { req('nome'); req('nascimento'); data('nascimento'); req('endereco'); req('estuda', ESCOLHA); if (f.estuda === 'Sim') { req('escola'); req('serie'); } }
-      if (etapa === 2) { if (f.temIrmao === 'Sim') req('irmaoId', ESCOLHA); req('respParentesco', ESCOLHA); if (f.respParentesco === 'Outro') req('respParentescoQual'); req('respNome'); req('respTel'); data('respNasc'); }
-      if (etapa === 3 && f.beneficios.includes('Outros')) req('beneficiosQual');
-      if (etapa === 4) for (const k of ['deficiencia', 'aprendizagem', 'alergia', 'medicamento']) if (f[k] === 'Sim') req(`${k}Qual`);
+      if (etapa === 2) { req('temIrmao', ESCOLHA); if (f.temIrmao === 'Sim') req('irmaoId', ESCOLHA); req('respParentesco', ESCOLHA); if (f.respParentesco === 'Outro') req('respParentescoQual'); req('respNome'); req('respTel'); data('respNasc'); }
+      if (etapa === 3) { req('beneficios', ESCOLHA); if (f.beneficios.includes('Outros')) req('beneficiosQual'); }
+      if (etapa === 4) { for (const k of ['fala', 'convulsao', 'refeicoes', 'respiratoria']) req(k, ESCOLHA); for (const k of ['deficiencia', 'aprendizagem', 'alergia', 'medicamento']) { req(k, ESCOLHA); if (f[k] === 'Sim') req(`${k}Qual`); } }
       if (etapa === 5) { req('cursos', ESCOLHA); if (f.cursos.includes('Outros')) req('cursosQual'); req('sozinho', ESCOLHA); req('imagem', ESCOLHA); req('respAssina', ESCOLHA); req('turma', ESCOLHA); req('dataMatricula'); data('dataMatricula'); }
     }
     setErros(e);
@@ -203,8 +211,8 @@ function Formulario() {
         {comParentesco ? S('maeParentesco', 'Parentesco', PARENTESCOS, { obrigatorio: true }) : T('paiNasc', 'Data de nascimento', { mascara: mascaraData, ajuda: ajudaIdade('paiNasc') })}
         {comParentesco && T('maeNasc', 'Data de nascimento', { mascara: mascaraData, ajuda: ajudaIdade('maeNasc') })}
         {T(`${p}Tel`, 'Telefone para contato', { obrigatorio: comParentesco, mascara: mascaraTelefone })}
-        {T(`${p}RG`, 'RG')}
-        {T(`${p}CPF`, 'CPF', { pendente: comParentesco })}
+        {T(`${p}RG`, 'RG', { mascara: mascaraRG })}
+        {T(`${p}CPF`, 'CPF', { pendente: comParentesco, mascara: mascaraCPF })}
         {S(`${p}EC`, 'Estado civil', ESTADO_CIVIL)}
         {S(`${p}Esc`, 'Escolaridade', ESCOLARIDADE)}
         {O(`${p}Cor`, 'Cor/Raça', CORES, { className: 'largura-toda' })}
@@ -221,13 +229,13 @@ function Formulario() {
           {T('nome', 'Nome da criança', { obrigatorio: true, className: 'largura-toda' })}
           {O('sexo', 'Sexo', ['Feminino', 'Masculino'], { obrigatorio: true })}
           {T('nascimento', 'Data de nascimento', { obrigatorio: true, mascara: mascaraData, ajuda: ajudaIdade('nascimento') })}
-          {T('sus', 'Cartão SUS', { pendente: true })}
+          {T('sus', 'Cartão SUS (CPF da criança)', { pendente: true, mascara: mascaraCPF, placeholder: '000.000.000-00' })}
           {T('registro', 'Nº do registro de nascimento')}
           {O('cor', 'Cor/Raça', CORES, { className: 'largura-toda' })}
         </div>
       );
       case 2: return <>{blocoIrmao}{pessoa('mae', true)}</>;
-      case 3: return <>{O('paiInfo', 'Preencher os dados do pai?', ['Sim', 'Não informar'])}{f.paiInfo === 'Sim' && <><hr className="divisoria" />{pessoa('pai', false)}</>}</>;
+      case 3: return <>{O('paiInfo', 'Preencher os dados do pai?', ['Sim', 'Não informar'], { obrigatorio: true })}{f.paiInfo === 'Sim' && <><hr className="divisoria" />{pessoa('pai', false)}</>}</>;
       case 4: return (
         <>
           {T('endereco', 'Endereço', { obrigatorio: true })}
@@ -241,12 +249,12 @@ function Formulario() {
           <div className="meia">{T('ubs', 'UBS/USF utilizada')}</div>
           <div className="grade-2 perguntas">
             {SimQual('deficiencia', 'A criança tem alguma deficiência?')}
-            {O('convulsao', 'Tem ou teve crise convulsiva?', SN)}
+            {O('convulsao', 'Tem ou teve crise convulsiva?', SN, { obrigatorio: true })}
             {SimQual('restricao', 'Tem restrição alimentar?')}
             {SimQual('medicamento', 'Toma medicamento de forma contínua?')}
-            {SimQual('alergia', 'Tem alergia?')}
+            {SimQual('alergia', 'Tem alergia?', 'Qual ou quais?', AJUDA_LISTA)}
             {SimQual('cirurgia', 'Já fez alguma cirurgia?')}
-            {SimQual('problema', 'Tem algum problema de saúde?')}
+            {SimQual('problema', 'Tem algum problema de saúde?', 'Qual ou quais?', AJUDA_LISTA)}
           </div>
         </>
       );
@@ -272,8 +280,8 @@ function Formulario() {
         <div className="grade-2">
           {T('nome', 'Nome da criança', { obrigatorio: true, className: 'largura-toda' })}
           {T('nascimento', 'Data de nascimento', { obrigatorio: true, mascara: mascaraData, ajuda: ajudaIdade('nascimento') })}
-          {T('rg', 'RG')}
-          {T('cpf', 'CPF', { pendente: true })}
+          {T('rg', 'RG', { mascara: mascaraRG })}
+          {T('cpf', 'CPF', { pendente: true, mascara: mascaraCPF })}
           {T('endereco', 'Endereço', { obrigatorio: true })}
           {O('estuda', 'A criança estuda?', SN, { obrigatorio: true, className: 'largura-toda' })}
           {f.estuda === 'Sim' && T('escola', 'Em qual escola?', { obrigatorio: true })}
@@ -290,8 +298,8 @@ function Formulario() {
             {T('respNasc', 'Data de nascimento', { mascara: mascaraData, ajuda: ajudaIdade('respNasc') })}
             {T('respTel', 'Telefone', { obrigatorio: true, mascara: mascaraTelefone })}
             {T('respRecado', 'Recado com')}
-            {T('respRG', 'RG')}
-            {T('respCPF', 'CPF', { pendente: true })}
+            {T('respRG', 'RG', { mascara: mascaraRG })}
+            {T('respCPF', 'CPF', { pendente: true, mascara: mascaraCPF })}
             {T('respProf', 'Profissão')}
             {T('respLocal', 'Local de trabalho')}
             {T('respHor', 'Horário de trabalho')}
@@ -303,7 +311,7 @@ function Formulario() {
         <>
           <p className="rotulo-solto">Composição familiar</p>
           {tabelaFamilia}
-          {O('beneficios', 'Recebe benefícios sociais?', ['Bolsa Família', 'Outros', 'Não recebe'], { varias: true })}
+          {O('beneficios', 'Recebe benefícios sociais?', ['Bolsa Família', 'Outros', 'Não recebe'], { varias: true, obrigatorio: true })}
           {f.beneficios.includes('Outros') && <div className="meia">{T('beneficiosQual', 'Qual?', { obrigatorio: true })}</div>}
         </>
       );
@@ -311,12 +319,12 @@ function Formulario() {
         <div className="grade-2 perguntas">
           {SimQual('deficiencia', 'A criança tem alguma deficiência?', 'Qual?')}
           {SimQual('aprendizagem', 'Tem dificuldade de aprendizagem para ler ou escrever?', 'Qual?')}
-          {O('fala', 'Tem dificuldade na fala?', ['Troca de palavras', 'Gagueira', 'Não'], { varias: true })}
-          {O('convulsao', 'Tem ou teve crise convulsiva?', SN)}
-          {O('refeicoes', 'Quais refeições a criança faz?', ['Café da manhã', 'Almoço', 'Café da tarde', 'Janta'], { varias: true, className: 'largura-toda' })}
-          {SimQual('alergia', 'Tem alguma alergia?', 'Qual?')}
+          {O('fala', 'Tem dificuldade na fala?', ['Troca de palavras', 'Gagueira', 'Não'], { varias: true, obrigatorio: true })}
+          {O('convulsao', 'Tem ou teve crise convulsiva?', SN, { obrigatorio: true })}
+          {O('refeicoes', 'Quais refeições a criança faz?', ['Café da manhã', 'Almoço', 'Café da tarde', 'Janta'], { varias: true, obrigatorio: true, className: 'largura-toda' })}
+          {SimQual('alergia', 'Tem alguma alergia?', 'Qual ou quais?', AJUDA_LISTA)}
           {SimQual('medicamento', 'Faz uso de medicamento contínuo?', 'Qual?')}
-          {O('respiratoria', 'Tem ou já teve alguma doença respiratória?', ['Rinite', 'Sinusite', 'Bronquite', 'Não'], { varias: true, className: 'largura-toda' })}
+          {O('respiratoria', 'Tem ou já teve alguma doença respiratória?', ['Rinite', 'Sinusite', 'Bronquite', 'Não'], { varias: true, obrigatorio: true, className: 'largura-toda' })}
         </div>
       );
       default: {
@@ -354,9 +362,7 @@ function Formulario() {
             {infantil ? conteudoInfantil() : conteudoContraturno()}
           </div>
           <footer>
-            {etapa === 1
-              ? <Botao tipo="secundario" icone="voltar" para="/alunos/matricula">Etapa anterior</Botao>
-              : <Botao tipo="secundario" icone="voltar" onClick={() => setEtapa(etapa - 1)}>Etapa anterior</Botao>}
+            {etapa > 1 && <Botao tipo="secundario" icone="voltar" onClick={() => setEtapa(etapa - 1)}>Etapa anterior</Botao>}
             <span className="espaco" />
             <Botao tipo="discreto" icone="salvar" onClick={salvarDepois}>Salvar e continuar depois</Botao>
             <Botao submit icone={ult ? 'documento' : 'avancar'}>{ult ? 'Concluir matrícula' : 'Avançar'}</Botao>
@@ -368,7 +374,6 @@ function Formulario() {
           {etapa > 1 && f.nome && <div><small>Criança</small><p>{f.nome}{idadeTexto(f.nascimento) ? ` · ${idadeTexto(f.nascimento)}` : ''}</p></div>}
           {infantil && etapa === 3 && f.maeNome && <div><small>Mãe ou responsável</small><p>{f.maeNome}</p></div>}
           {respsCard && <div><small>{infantil ? 'Responsáveis' : 'Responsável'}</small><p>{respsCard}</p></div>}
-          <Link className="link-verde" to="/alunos/matricula">Trocar modalidade</Link>
         </aside>
       </div>
     </Pagina>

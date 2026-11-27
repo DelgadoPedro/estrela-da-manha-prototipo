@@ -8,6 +8,7 @@ import { Abas, SalvoAuto } from '../../components/Lista';
 import { EtiquetaModalidade, EtiquetaStatus } from '../../components/Etiqueta';
 import { BotoesJanela, JanelaConfirmacao } from '../../components/Janela';
 import { CampoBusca } from '../../components/Lista';
+import { CaixaSelecao } from '../../components/Campo';
 import { Icone } from '../../components/Icone';
 import { FILTROS, JanelaDesativarTurmas, JanelaRemoverTurma, alunosDaTurma, semTitulo } from './comum';
 import { datasDeAula, frequenciaAluno } from '../../data/turmas';
@@ -184,8 +185,7 @@ function AbaDados({ t, alunos, desativar, remover, reativar }: { t: Turma; aluno
         {t.observacoes && <Dado r="Observações">{t.observacoes}</Dado>}
       </dl>
       <div className="zona-perigo">
-        <div><strong>Desativar ou remover a turma</strong><p>Desativar guarda o histórico e dá para reativar depois. Remover apaga a turma para sempre.</p></div>
-        {/* TODO(design): reativar turma não tem frame. Fica no lugar de Desativar quando a turma está inativa. */}
+        <div><strong>{t.ativa ? 'Desativar ou remover a turma' : 'Remover a turma'}</strong><p>{t.ativa ? 'Desativar guarda o histórico e dá para reativar depois. Remover apaga a turma para sempre.' : 'A turma já está desativada. Remover apaga a turma para sempre.'}</p></div>
         {t.ativa ? <Botao tipo="secundario" icone="arquivar" onClick={desativar}>Desativar turma</Botao> : <Botao tipo="secundario" icone="arquivar" onClick={reativar}>Reativar turma</Botao>}
         <Botao tipo="perigo" icone="lixeira" onClick={remover}>Remover turma</Botao>
       </div>
@@ -198,23 +198,49 @@ function JanelaAdicionar({ t, alunos, fechar, adicionou }: { t: Turma; alunos: A
   const [busca, setBusca] = useState('');
   const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const livres = t.vagas - alunos.length;
+  const [sel, setSel] = useState<string[]>([]);
+  const [confirmar, setConfirmar] = useState(false);
   const lista = s.alunos.filter(a => !a.turmaIds.includes(t.id) && a.status !== 'Inativo' && !a.rascunho && norm(a.nome).includes(norm(busca))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-  const add = (a: Aluno) => { d({ t: 'adicionarNaTurma', alunoId: a.id, turmaId: t.id }); aviso('Aluno adicionado'); adicionou(); };
+  const escolhidos = s.alunos.filter(a => sel.includes(a.id));
+  const cheia = sel.length >= livres;
+  const qtd = sel.length === 1 ? '1 aluno' : `${sel.length} alunos`;
+  const add = () => {
+    for (const a of escolhidos) d({ t: 'adicionarNaTurma', alunoId: a.id, turmaId: t.id });
+    aviso(escolhidos.length === 1 ? `${escolhidos[0].nome} entrou na turma` : `${escolhidos.length} alunos entraram na turma`);
+    adicionou();
+  };
+  if (confirmar) {
+    return (
+      <JanelaConfirmacao key="confirmar" titulo={`Adicionar ${qtd} à ${t.nome}?`} texto={`Depois disso, ${livres - sel.length === 1 ? 'resta 1 vaga' : `restam ${livres - sel.length} vagas`}.`} icone="adicionar" fechar={fechar} largura={640}>
+        <ul className="lista-compacta">{escolhidos.map(a => <li key={a.id}>{a.nome}</li>)}</ul>
+        <BotoesJanela>
+          <Botao tipo="secundario" largo onClick={() => setConfirmar(false)}>Voltar</Botao>
+          <Botao largo icone="adicionar" onClick={add}>{sel.length === 1 ? 'Adicionar aluno' : 'Adicionar alunos'}</Botao>
+        </BotoesJanela>
+      </JanelaConfirmacao>
+    );
+  }
   return (
-    <JanelaConfirmacao titulo={`Adicionar aluno à ${t.nome}`} texto={livres > 0 ? `Restam ${livres} ${livres === 1 ? 'vaga' : 'vagas'}. Só aparecem alunos já cadastrados.` : 'Turma sem vagas'} fechar={fechar} largura={720}>
+    <JanelaConfirmacao key="escolher" titulo={`Adicionar alunos à ${t.nome}`} texto={livres > 0 ? `${livres === 1 ? 'Resta 1 vaga' : `Restam ${livres} vagas`}. Marque os alunos que vão entrar na turma.` : 'Turma sem vagas'} fechar={fechar} largura={720}>
       <CampoBusca valor={busca} onChange={setBusca} placeholder="Buscar aluno pelo nome" />
       <ul className="lista-adicionar">
         {lista.map(a => {
           const tp = turmaPrincipal(a, s.turmas);
+          const marcado = sel.includes(a.id);
           return (
-            <li key={a.id}>
-              <div><strong>{a.nome}</strong><small>{idadeTexto(a.nascimento)}{tp ? ` · ${tp.modalidade === 'oficinas' ? tp.nome : `${NOME_MODALIDADE[tp.modalidade]} ${tp.curto}`}` : ''}</small></div>
-              <Botao tipo="secundario" disabled={livres <= 0} onClick={() => add(a)} rotulo={`Adicionar ${a.nome}`}>Adicionar</Botao>
+            <li key={a.id} className={marcado ? 'sel' : ''}>
+              <CaixaSelecao rotulo={a.nome} marcada={marcado} onChange={v => setSel(v ? (cheia ? sel : [...sel, a.id]) : sel.filter(x => x !== a.id))}>
+                <span className="aluno-add"><strong>{a.nome}</strong><small>{idadeTexto(a.nascimento)}{tp ? ` · ${tp.modalidade === 'oficinas' ? tp.nome : `${NOME_MODALIDADE[tp.modalidade]} ${tp.curto}`}` : ''}</small></span>
+              </CaixaSelecao>
             </li>
           );
         })}
       </ul>
-      <BotoesJanela><Botao tipo="secundario" largo onClick={fechar}>Fechar</Botao></BotoesJanela>
+      {cheia && livres > 0 && <p className="campo-ajuda">Você já marcou o número de vagas livres.</p>}
+      <BotoesJanela>
+        <Botao tipo="secundario" largo onClick={fechar}>Cancelar</Botao>
+        <Botao largo icone="adicionar" disabled={sel.length === 0} onClick={() => setConfirmar(true)}>{sel.length ? `Adicionar ${qtd}` : 'Adicionar alunos'}</Botao>
+      </BotoesJanela>
     </JanelaConfirmacao>
   );
 }

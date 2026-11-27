@@ -7,7 +7,7 @@ import { Campo, CampoSelect, GrupoOpcoes } from '../../components/Campo';
 import { EtiquetaPendente } from '../../components/Etiqueta';
 import { BotoesJanela, JanelaConfirmacao } from '../../components/Janela';
 import { JanelaDesativar, juntarNomes, rotuloEtiquetaTurma, turmaPrincipal } from './comum';
-import { dataValida, idadeTexto, idade, mascaraData, mascaraTelefone } from '../../utils/datas';
+import { TIPOS_DOCUMENTO, dataValida, idadeTexto, idade, lerDocumento, mascaraCPF, mascaraData, mascaraDocumento, mascaraTelefone } from '../../utils/datas';
 import { NOME_MODALIDADE } from '../../data/tipos';
 import type { Aluno, Modalidade } from '../../data/tipos';
 
@@ -45,17 +45,20 @@ export default function EditarCadastro() {
   const orig = useMemo(() => (aluno ? planificar(aluno, principal?.id ?? '') : {}), [aluno?.id]);
   const [v, setV] = useState<Record<string, string>>(orig);
   const [qtdResp, setQtdResp] = useState((aluno?.responsaveis.length ?? 0) + (params.get('novo') ? 1 : 0));
+  const [tirados, setTirados] = useState<number[]>([]);
+  const [docTipo, setDocTipo] = useState<Record<number, string>>({});
   const [parte, setParte] = useState<Parte>((params.get('parte') as Parte) || 'dados');
   const [janela, setJanela] = useState<'sair' | 'desativar' | null>(null);
   const [erros, setErros] = useState<Record<string, string>>({});
   if (!aluno) return <Pagina><BarraCaminho voltar="/alunos" /></Pagina>;
 
-  const mudou = Object.keys(v).filter(k => (v[k] ?? '') !== (orig[k] ?? ''));
-  const nomesMudou = [...new Set(mudou.map(k => rotuloDe(k, aluno)))];
+  const respVisiveis = Array.from({ length: qtdResp }, (_, i) => i).filter(i => !tirados.includes(i));
+  const mudou = [...Object.keys(v).filter(k => !tirados.some(i => k.startsWith(`r${i}`)) && (v[k] ?? '') !== (orig[k] ?? '')), ...tirados.filter(i => i < aluno.responsaveis.length).map(i => `tirado${i}`)];
+  const nomesMudou = [...new Set(mudou.map(k => (k.startsWith('tirado') ? 'Responsáveis' : rotuloDe(k, aluno))))];
   const set = (k: string, val: string) => { setV(x => ({ ...x, [k]: val })); setErros(e => ({ ...e, [k]: '' })); };
   const antes = (k: string) => ((v[k] ?? '') !== (orig[k] ?? '') ? orig[k] ?? '' : undefined);
   const tagParte = (p: Parte) => {
-    const n = mudou.filter(k => parteDe(k) === p).length;
+    const n = mudou.filter(k => (k.startsWith('tirado') ? 'responsaveis' : parteDe(k)) === p).length;
     if (n) return <span className="tag-mudanca">{n} {n === 1 ? 'mudança' : 'mudanças'}</span>;
     let pend = 0;
     if (p === 'dados' && !v.cpf) pend = 1;
@@ -71,7 +74,7 @@ export default function EditarCadastro() {
     if (!v.endereco?.trim()) e.endereco = 'Preencha este campo.';
     setErros(e);
     if (Object.keys(e).length) { setJanela(null); setParte(parteDe(Object.keys(e)[0])); return; }
-    const resp = Array.from({ length: qtdResp }, (_, i) => ({ nome: v[`r${i}nome`] ?? '', parentesco: v[`r${i}parentesco`] ?? '', telefone: v[`r${i}telefone`] ?? '', documento: v[`r${i}documento`] ?? '' })).filter(r => r.nome.trim());
+    const resp = respVisiveis.map(i => ({ nome: v[`r${i}nome`] ?? '', parentesco: v[`r${i}parentesco`] ?? '', telefone: v[`r${i}telefone`] ?? '', documento: v[`r${i}documento`] ?? '' })).filter(r => r.nome.trim());
     const turmaAntiga = principal?.id;
     const turmaIds = v.turma !== turmaAntiga ? [...aluno.turmaIds.filter(t => t !== turmaAntiga), ...(v.turma ? [v.turma] : [])] : aluno.turmaIds;
     const novo: Aluno = {
@@ -108,7 +111,11 @@ export default function EditarCadastro() {
             </button>
           ))}
           <span className="espaco" />
-          <div className="saida-ong"><Botao tipo="perigo" icone="arquivar" largo onClick={() => setJanela('desativar')}>Desativar aluno</Botao></div>
+          <div className="saida-ong">
+            {aluno.status === 'Inativo'
+              ? <Botao tipo="secundario" icone="arquivar" largo onClick={() => { d({ t: 'reativarAluno', id: aluno.id }); aviso(`${aluno.nome} foi reativado`); nav(`/alunos/${aluno.id}`); }}>Reativar aluno</Botao>
+              : <Botao tipo="perigo" icone="arquivar" largo onClick={() => setJanela('desativar')}>Desativar aluno</Botao>}
+          </div>
         </nav>
         <section className="form-editar">
           <header><small>Editando</small><h2>{titulo}</h2></header>
@@ -118,7 +125,7 @@ export default function EditarCadastro() {
                 <Campo rotulo="Nome completo" obrigatorio valor={v.nome} onChange={x => set('nome', x)} antes={antes('nome')} erro={erros.nome} />
                 <Campo rotulo="Data de nascimento" obrigatorio valor={v.nascimento} onChange={x => set('nascimento', x)} mascara={mascaraData} ajuda={idadeAj()} antes={antes('nascimento')} erro={erros.nascimento} />
                 <GrupoOpcoes rotulo="Sexo" valor={v.sexo} onChange={x => set('sexo', x)} opcoes={['Feminino', 'Masculino']} />
-                <Campo rotulo="CPF da criança" pendente valor={v.cpf} onChange={x => set('cpf', x)} antes={antes('cpf')} />
+                <Campo rotulo="CPF da criança" pendente valor={v.cpf} mascara={mascaraCPF} placeholder="000.000.000-00" onChange={x => set('cpf', x)} antes={antes('cpf')} />
                 <Campo rotulo="Endereço" obrigatorio valor={v.endereco} onChange={x => set('endereco', x)} antes={antes('endereco')} erro={erros.endereco} />
                 <Campo rotulo="Escola regular" valor={v.escola} onChange={x => set('escola', x)} antes={antes('escola')} />
               </div>
@@ -132,26 +139,46 @@ export default function EditarCadastro() {
             )}
             {parte === 'saude' && (
               <div className="grade-2">
-                <Campo rotulo="Alergia" valor={v.alergia} onChange={x => set('alergia', x)} antes={antes('alergia')} />
-                <Campo rotulo="Condição de saúde" valor={v.condicao} onChange={x => set('condicao', x)} antes={antes('condicao')} />
+                <Campo rotulo="Alergias" valor={v.alergia} onChange={x => set('alergia', x)} antes={antes('alergia')} ajuda="Escreva todas, separadas por vírgula." />
+                <Campo rotulo="Condições de saúde" valor={v.condicao} onChange={x => set('condicao', x)} antes={antes('condicao')} ajuda="Escreva todas, separadas por vírgula." />
               </div>
             )}
             {parte === 'responsaveis' && (
               <div className="pilha">
-                {Array.from({ length: qtdResp }, (_, i) => (
-                  <div className="grade-2 bloco-resp" key={i}>
-                    <Campo rotulo="Nome" valor={v[`r${i}nome`] ?? ''} onChange={x => set(`r${i}nome`, x)} antes={antes(`r${i}nome`)} />
-                    <Campo rotulo="Parentesco" valor={v[`r${i}parentesco`] ?? ''} onChange={x => set(`r${i}parentesco`, x)} antes={antes(`r${i}parentesco`)} />
-                    <Campo rotulo="Telefone" valor={v[`r${i}telefone`] ?? ''} mascara={mascaraTelefone} onChange={x => set(`r${i}telefone`, x)} antes={antes(`r${i}telefone`)} />
-                    <Campo rotulo="Documento" pendente valor={v[`r${i}documento`] ?? ''} onChange={x => set(`r${i}documento`, x)} antes={antes(`r${i}documento`)} />
-                  </div>
-                ))}
+                {respVisiveis.map((i, n) => {
+                  const doc = lerDocumento(v[`r${i}documento`]);
+                  const tipo = docTipo[i] ?? doc.tipo;
+                  const setDoc = (t: string, numero: string) => set(`r${i}documento`, numero.trim() ? `${t} ${mascaraDocumento(t, numero)}` : '');
+                  return (
+                    <div className="bloco-resp" key={i}>
+                      <div className="bloco-resp-topo">
+                        <strong>Responsável {n + 1}</strong>
+                        <Botao tipo="discreto" icone="lixeira" disabled={respVisiveis.length === 1} rotulo={`Tirar responsável ${n + 1}`} onClick={() => setTirados([...tirados, i])}>Tirar responsável</Botao>
+                      </div>
+                      {respVisiveis.length === 1 && <p className="campo-ajuda">O aluno precisa ter pelo menos um responsável. Adicione outro antes de tirar este.</p>}
+                      <div className="grade-2">
+                        <Campo rotulo="Nome" valor={v[`r${i}nome`] ?? ''} onChange={x => set(`r${i}nome`, x)} antes={antes(`r${i}nome`)} />
+                        <Campo rotulo="Parentesco" valor={v[`r${i}parentesco`] ?? ''} onChange={x => set(`r${i}parentesco`, x)} antes={antes(`r${i}parentesco`)} />
+                        <Campo rotulo="Telefone" valor={v[`r${i}telefone`] ?? ''} mascara={mascaraTelefone} onChange={x => set(`r${i}telefone`, x)} antes={antes(`r${i}telefone`)} />
+                        <div className="doc-resp">
+                          <CampoSelect rotulo="Documento" valor={tipo} opcoes={[...TIPOS_DOCUMENTO]} onChange={t => { setDocTipo({ ...docTipo, [i]: t }); setDoc(t, doc.numero); }} />
+                          <Campo rotulo="Número" pendente valor={doc.numero} onChange={x => setDoc(tipo, x)} placeholder={tipo === 'CPF' ? '000.000.000-00' : tipo === 'RG' ? '00.000.000-0' : 'Só números'} antes={antes(`r${i}documento`)} />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
                 <div><Botao tipo="secundario" icone="adicionar" onClick={() => setQtdResp(qtdResp + 1)}>Adicionar responsável</Botao></div>
               </div>
             )}
             {parte === 'documentos' && (
               <div className="pilha">
-                {aluno.documentos.map((x, i) => <GrupoOpcoes key={x.nome} rotulo={x.nome} valor={v[`doc${i}`]} onChange={val => set(`doc${i}`, val)} opcoes={['Entregue', 'Pendente']} />)}
+                {aluno.documentos.map((x, i) => (
+                  <div className="doc-linha" key={x.nome}>
+                    <div className="doc-linha-nome"><b>{x.nome}</b>{v[`doc${i}`] === 'Pendente' ? <EtiquetaPendente /> : <span className="etiqueta etiqueta-ativo pilula"><i />Entregue</span>}</div>
+                    <GrupoOpcoes rotulo={`Situação de ${x.nome}`} valor={v[`doc${i}`]} onChange={val => set(`doc${i}`, val)} opcoes={['Entregue', 'Pendente']} compacto />
+                  </div>
+                ))}
               </div>
             )}
           </div>

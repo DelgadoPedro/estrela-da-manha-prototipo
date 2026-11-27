@@ -5,7 +5,7 @@ import { Campo, CampoSelect, GrupoOpcoes } from '../../components/Campo';
 import { CATALOGO, gerarRelatorio, tipoDe } from '../../data/relatorios';
 import type { ParamsRelatorio } from '../../data/relatorios';
 import { useStore } from '../../store/store';
-import { hoje, mascaraData, mesNome } from '../../utils/datas';
+import { hoje, mascaraData, ultimosMeses } from '../../utils/datas';
 import type { RelatorioGerado } from '../../data/tipos';
 
 export function TabelaImpressao({ r }: { r: RelatorioGerado }) {
@@ -26,11 +26,12 @@ export function JanelaGerar({ tipo, fechar, gerar }: { tipo: string; fechar: () 
   const { s } = useStore();
   const agora = new Date();
   const ano = agora.getFullYear();
-  const estaMes = `Este mês (${mesNome(agora.getMonth())})`;
-  const mesPassado = `Mês passado (${mesNome((agora.getMonth() + 11) % 12)})`;
+  const meses = ultimosMeses(12);
   const turmas = s.turmas.filter(t => t.ativa);
+  const alunosAtivos = s.alunos.filter(a => a.status !== 'Inativo').sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
   const [turmaId, setTurmaId] = useState(turmas.find(t => t.id === 'teatro')?.id ?? turmas[0]?.id ?? '');
-  const [mes, setMes] = useState(estaMes);
+  const [mes, setMes] = useState(meses[0]);
+  const [alunoId, setAlunoId] = useState('');
   const [outraData, setOutraData] = useState('');
   const [quando, setQuando] = useState(`Hoje (${hoje()})`);
   const [tipoTurma, setTipoTurma] = useState('Todos');
@@ -39,32 +40,42 @@ export function JanelaGerar({ tipo, fechar, gerar }: { tipo: string; fechar: () 
   const [campanha, setCampanha] = useState(`Natal ${ano}`);
   const [periodo, setPeriodo] = useState('Trimestre');
   const [trimestre, setTrimestre] = useState(`3º trimestre de ${ano} (jul a set)`);
+  const semestres = [`1º semestre de ${ano}`, `2º semestre de ${ano}`, `1º semestre de ${ano - 1}`, `2º semestre de ${ano - 1}`];
+  const [semestreAno, setSemestreAno] = useState(semestres[agora.getMonth() < 6 ? 0 : 1]);
+  const [anoPref, setAnoPref] = useState(String(ano));
   const titulos: Record<string, [string, string, string]> = {
     frequencia: ['Gerar frequência de turma', 'Escolha a turma e o mês da lista de presença.', 'chamada'],
     ativos: ['Gerar lista de alunos ativos', 'Escolha a data e o tipo de turma que entram na lista.', 'alunos'],
     turmas: ['Gerar lista de turmas', 'Escolha o ano e o semestre das turmas.', 'turmas'],
     natal: ['Gerar relatório da Operação Natal', 'Escolha o ano da campanha.', 'presente'],
     prefeitura: ['Gerar prestação de contas', 'Escolha o período que a Prefeitura pediu.', 'prefeitura'],
+    declaracoes: ['Gerar declaração de matrícula', 'Escolha o aluno e o semestre. A declaração sai só com os dados dele.', 'documento'],
+    autorizacoes: ['Gerar autorizações de retirada', 'Escolha o aluno.', 'autorizados'],
   };
   const cat = tipoDe(tipo);
   const [tit, sub] = titulos[tipo] ?? [`Gerar ${cat.nome.toLowerCase()}`, undefined];
+  const precisaAluno = tipo === 'declaracoes' || tipo === 'autorizacoes';
   const enviar = () => {
     let p = '';
-    if (tipo === 'frequencia') p = mes === 'Escolher outro mês' ? outraData || mes : mes.replace(/^.*\((.*)\)$/, '$1') + ` de ${ano}`;
+    if (tipo === 'frequencia') p = mes;
     if (tipo === 'ativos') p = quando.startsWith('Hoje') ? hoje() : quando === 'Início do semestre' ? `01/07/${ano}` : outraData;
     if (tipo === 'turmas' || tipo === 'oficinas') p = `${semestre} de ${anoSel}`;
     if (tipo === 'natal') p = campanha;
-    if (tipo === 'prefeitura') p = periodo === 'Trimestre' ? trimestre : `${periodo} de ${ano}`;
-    gerar({ tipo, turmaId, periodo: p, modalidade: tipoTurma, de: '/relatorios' });
+    if (tipo === 'prefeitura') p = periodo === 'Trimestre' ? trimestre : periodo === 'Mês' ? mes : periodo === 'Semestre' ? semestreAno : `Ano de ${anoPref}`;
+    if (tipo === 'declaracoes') p = semestreAno;
+    gerar({ tipo, turmaId, periodo: p, modalidade: tipoTurma, de: '/relatorios', aluno: precisaAluno ? alunoId : undefined });
   };
   return (
     <JanelaConfirmacao titulo={tit} texto={sub} icone={cat.icone} fechar={fechar} largura={720}>
       <div className="pilha">
         {tipo === 'frequencia' && <>
           <CampoSelect rotulo="Turma" obrigatorio valor={turmaId} onChange={setTurmaId} opcoes={turmas.map(t => ({ v: t.id, t: t.nome }))} />
-          <GrupoOpcoes rotulo="Mês" obrigatorio valor={mes} onChange={setMes} opcoes={[estaMes, mesPassado, 'Escolher outro mês']} />
-          {mes === 'Escolher outro mês' && <Campo rotulo="Qual mês?" valor={outraData} onChange={setOutraData} />}
+          <CampoSelect rotulo="Mês" obrigatorio valor={mes} onChange={setMes} opcoes={meses} />
         </>}
+        {precisaAluno && (
+          <CampoSelect rotulo="Aluno" obrigatorio vazio="Escolha o aluno" valor={alunoId} onChange={setAlunoId} opcoes={alunosAtivos.map(a => ({ v: a.id, t: a.nome }))} />
+        )}
+        {tipo === 'declaracoes' && <CampoSelect rotulo="Semestre" obrigatorio valor={semestreAno} onChange={setSemestreAno} opcoes={semestres} />}
         {tipo === 'ativos' && <>
           <GrupoOpcoes rotulo="Alunos ativos em" obrigatorio valor={quando} onChange={setQuando} opcoes={[`Hoje (${hoje()})`, 'Início do semestre', 'Escolher outra data']} />
           {quando === 'Escolher outra data' && <Campo rotulo="Qual data?" valor={outraData} onChange={setOutraData} mascara={mascaraData} placeholder="dd/mm/aaaa" />}
@@ -81,11 +92,14 @@ export function JanelaGerar({ tipo, fechar, gerar }: { tipo: string; fechar: () 
         {tipo === 'prefeitura' && <>
           <GrupoOpcoes rotulo="Período" obrigatorio valor={periodo} onChange={setPeriodo} opcoes={['Mês', 'Trimestre', 'Semestre', 'Ano']} />
           {periodo === 'Trimestre' && <CampoSelect rotulo="Qual trimestre?" obrigatorio valor={trimestre} onChange={setTrimestre} opcoes={[`1º trimestre de ${ano} (jan a mar)`, `2º trimestre de ${ano} (abr a jun)`, `3º trimestre de ${ano} (jul a set)`, `4º trimestre de ${ano} (out a dez)`]} />}
+          {periodo === 'Mês' && <CampoSelect rotulo="Qual mês?" obrigatorio valor={mes} onChange={setMes} opcoes={meses} />}
+          {periodo === 'Semestre' && <CampoSelect rotulo="Qual semestre?" obrigatorio valor={semestreAno} onChange={setSemestreAno} opcoes={semestres} />}
+          {periodo === 'Ano' && <CampoSelect rotulo="Qual ano?" obrigatorio valor={anoPref} onChange={setAnoPref} opcoes={[String(ano), String(ano - 1), String(ano - 2)]} />}
         </>}
       </div>
       <BotoesJanela>
         <Botao tipo="secundario" largo icone="voltar" onClick={fechar}>Voltar</Botao>
-        <Botao largo icone="documento" onClick={enviar}>Gerar relatório</Botao>
+        <Botao largo icone="documento" disabled={precisaAluno && !alunoId} onClick={enviar}>Gerar relatório</Botao>
       </BotoesJanela>
     </JanelaConfirmacao>
   );

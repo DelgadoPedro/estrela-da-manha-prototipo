@@ -76,7 +76,7 @@ export function JanelaRemoverTurma({ turma, fechar, desativar, apagar }: { turma
       <CamposMotivo dia={dia} setDia={setDia} motivo={motivo} setMotivo={setMotivo} outro={outro} setOutro={setOutro} rotuloDia="Dia" />
       <BotoesJanela>
         <Botao tipo="secundario" largo onClick={fechar}>Voltar</Botao>
-        <Botao tipo="secundario" largo disabled={!pronto} onClick={() => desativar(dia, textoMotivo(motivo, outro))}>Desativar turma</Botao>
+        {turma.ativa && <Botao tipo="secundario" largo disabled={!pronto} onClick={() => desativar(dia, textoMotivo(motivo, outro))}>Desativar turma</Botao>}
         <Botao tipo="perigo-cheio" largo disabled={!pronto} onClick={() => setFase('nome')}>Remover turma</Botao>
       </BotoesJanela>
     </JanelaConfirmacao>
