@@ -398,3 +398,7 @@ button.atalho-rel:hover { border-color: var(--verde); }
 .select-aula { width: 360px; }
 .pergunta-pai .campo-ajuda { margin-top: 8px; }
 .pergunta-pai .divisoria { margin-top: 16px; }
+.saude-linha { font-size: 14px !important; padding-right: 12px; }
+.alerta-saude { display: inline-flex; align-items: flex-start; gap: 6px; color: var(--perigo); font-weight: 600; line-height: 1.3; }
+.alerta-saude svg { flex: none; margin-top: 2px; }
+.sem-saude { color: var(--texto-suave); }

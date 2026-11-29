@@ -112,11 +112,12 @@ function AbaAlunos({ t, alunos, tirar, saude }: { t: Turma; alunos: Aluno[]; tir
       <div className="alunos-topo"><strong>{alunos.length} {alunos.length === 1 ? 'aluno' : 'alunos'} na turma · {livres} {livres === 1 ? 'vaga livre' : 'vagas livres'}</strong><span>A frequência não conta as faltas justificadas.</span><span className="espaco" /><Botao tipo="secundario" icone="saude" onClick={saude}>Alergias da turma</Botao></div>
       <div className="lista-rola">
         <table className="tabela-leve">
-          <thead><tr><th>Aluno</th><th style={{ width: 280 }}>Frequência</th><th style={{ width: 190 }}><span className="sr-only">Ação</span></th></tr></thead>
+          <thead><tr><th>Aluno</th><th>Alergia ou condição de saúde</th><th style={{ width: 200 }}>Frequência</th><th style={{ width: 190 }}><span className="sr-only">Ação</span></th></tr></thead>
           <tbody>
             {alunos.map(a => (
               <tr key={a.id}>
                 <td><Link className="link-sublinhado" to={`/alunos/${a.id}`} state={{ de: `/turmas/${t.id}?aba=alunos` }}>{a.nome}</Link></td>
+                <td className="saude-linha">{a.alergia || a.condicao ? <span className="alerta-saude"><Icone nome="saude" tam={16} />{[a.alergia, a.condicao].filter(Boolean).join(' · ')}</span> : <span className="sem-saude">Nenhuma informada</span>}</td>
                 <td className="freq"><SeloFreq f={frequenciaAluno(t, a.id)} /></td>
                 <td><Botao tipo="secundario" onClick={() => tirar(a)} rotulo={`Tirar ${a.nome} da turma`}>Tirar da turma</Botao></td>
               </tr>
@@ -210,7 +211,7 @@ function AbaDados({ t, alunos, desativar, remover, reativar }: { t: Turma; aluno
         <Dado r="Situação"><EtiquetaStatus status={t.ativa ? 'Ativa' : 'Inativa'} /></Dado>
         <Dado r="Professor(a)">{semTitulo(t.professor)}</Dado>
         <Dado r="Sala ou local">{t.sala || 'Não informado'}</Dado>
-        <Dado r="Vagas">{alunos.length} de {t.vagas} ({t.vagas - alunos.length} {t.vagas - alunos.length === 1 ? 'livre' : 'livres'})</Dado>
+        <Dado r="Ocupação">{alunos.length} {alunos.length === 1 ? 'aluno' : 'alunos'} em {t.vagas} vagas ({t.vagas - alunos.length} {t.vagas - alunos.length === 1 ? 'livre' : 'livres'})</Dado>
         <Dado r="Dias e horários">{t.horarios.map(h => <span className="bloco-linha" key={h.dia}>{h.dia} · {h.inicio} às {h.fim}</span>)}</Dado>
         <Dado r="Início das aulas">{t.inicio}</Dado>
         <Dado r="Encerramento">{t.encerramento || 'Sem data de término'}</Dado>

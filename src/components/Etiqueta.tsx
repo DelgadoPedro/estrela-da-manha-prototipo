@@ -3,7 +3,7 @@ import type { Modalidade, StatusAluno } from '../data/tipos';
 import { CURTO_MODALIDADE } from '../data/tipos';
 import { Icone } from './Icone';
 
-/** Botão (i) que abre a lista do que está pendente (avaliação heurística, item 11). */
+/** Botão (i) que mostra o que está pendente ao passar o mouse ou ao clicar (avaliação heurística, item 11). */
 export function InfoPendencias({ itens, nome }: { itens: string[]; nome: string }) {
   const [aberto, setAberto] = useState(false);
   const id = useId();
@@ -17,7 +17,7 @@ export function InfoPendencias({ itens, nome }: { itens: string[]; nome: string 
   }, [aberto]);
   if (!itens.length) return null;
   return (
-    <span className="info-pend" ref={caixa}>
+    <span className="info-pend" ref={caixa} onMouseEnter={() => setAberto(true)} onMouseLeave={() => setAberto(false)}>
       <button type="button" className="info-pend-botao" aria-expanded={aberto} aria-controls={id} aria-label={`O que está pendente para ${nome}`} onClick={e => { e.stopPropagation(); setAberto(!aberto); }}>
         <Icone nome="info" tam={18} />
       </button>

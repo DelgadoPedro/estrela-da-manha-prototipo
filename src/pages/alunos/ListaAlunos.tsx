@@ -110,7 +110,7 @@ export default function ListaAlunos() {
                   <td><EtiquetaModalidade m={a.modalidade} /></td>
                   <td>{linhaTurma(a)}</td>
                   <td><span className="status-com-info"><EtiquetaStatus status={a.status} />{a.status === 'Pendente' && <InfoPendencias nome={a.nome} itens={pendenciasAluno(a)} />}</span></td>
-                  <td><Link className="seta-linha" to={destino(a)} aria-label={`Ver ficha de ${a.nome}`} title="Ver ficha"><Icone nome="ver" tam={20} /></Link></td>
+                  <td><Link className="seta-linha" to={destino(a)} aria-label={`Ver ficha de ${a.nome}`} title="Mais informações"><Icone nome="ver" tam={20} /></Link></td>
                 </tr>
               ))}
             </tbody>

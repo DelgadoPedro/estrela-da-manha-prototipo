@@ -82,7 +82,7 @@ export default function ListaTurmas() {
                 <th aria-sort={desc ? 'descending' : 'ascending'}><button type="button" className="ordenar" onClick={() => setDesc(!desc)}>Nome da turma <Icone nome="ordenar" tam={15} /></button></th>
                 <th style={{ width: 240 }}>Professor(a)</th>
                 <th style={{ width: 180 }}>Modalidade</th>
-                <th style={{ width: 130 }}>Alunos</th>
+                <th style={{ width: 130 }} title="Alunos matriculados / vagas da turma">Ocupação</th>
                 <th style={{ width: 140 }}>Status</th>
                 <th style={{ width: 52 }}><span className="sr-only">Abrir turma</span></th>
               </tr>
@@ -94,9 +94,9 @@ export default function ListaTurmas() {
                   <td><Link className="link-nome" to={`/turmas/${t.id}`}>{t.nome}</Link></td>
                   <td>{comTitulo(t.professor)}</td>
                   <td><EtiquetaModalidade m={t.modalidade} /></td>
-                  <td>{s.alunos.filter(a => a.turmaIds.includes(t.id)).length} / {t.vagas}</td>
+                  <td title="Alunos matriculados / vagas da turma">{s.alunos.filter(a => a.turmaIds.includes(t.id)).length} / {t.vagas}</td>
                   <td><EtiquetaStatus status={t.ativa ? 'Ativa' : 'Inativa'} /></td>
-                  <td><Link className="seta-linha" to={`/turmas/${t.id}`} aria-label={`Ver ${t.nome}`} title="Ver turma"><Icone nome="ver" tam={20} /></Link></td>
+                  <td><Link className="seta-linha" to={`/turmas/${t.id}`} aria-label={`Ver ${t.nome}`} title="Mais informações"><Icone nome="ver" tam={20} /></Link></td>
                 </tr>
               ))}
             </tbody>
