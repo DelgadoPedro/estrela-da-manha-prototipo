@@ -36,6 +36,7 @@ export interface Aluno {
   desativacao?: { data: string; motivo: string };
   matricula?: { numero: string; preenchidaEm: string; preenchidaHora: string; dados: DadosForm };
   rascunho?: { etapa: number; dados: DadosForm };
+  enderecoPartes?: { cep: string; rua: string; numero: string; complemento: string; bairro: string; cidade: string };
 }
 
 export interface HorarioDia { dia: string; inicio: string; fim: string }
@@ -62,4 +63,6 @@ export interface AtalhoRel { id: string; nome: string; tipo: string }
 export interface RelatorioGerado {
   tipo: string; titulo: string; detalhe: string; arquivo: string; formato: 'PDF' | 'Excel';
   colunas: string[]; linhas: string[][]; aviso?: string; de: string;
+  /** Quando o relatório é um documento de texto (declaração), e não uma tabela. */
+  documento?: { paragrafos: string[]; data: string; assina: string; cargo: string };
 }

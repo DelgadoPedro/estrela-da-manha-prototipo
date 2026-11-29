@@ -21,6 +21,7 @@ function aluno(b: Base, sobrenomeResp: string, tel: string): Aluno {
 
 const anaLima: Responsavel = { nome: 'Ana Lima Santos', parentesco: 'Mãe', telefone: '(16) 98122-4410', documento: '' };
 const mariaLima: Responsavel = { nome: 'Maria Lima', parentesco: 'Avó', telefone: '(16) 99843-1207', documento: 'RG 12.345.678-9' };
+const ricardoSantos: Responsavel = { nome: 'Ricardo Santos', parentesco: 'Pai', telefone: '(16) 99307-5521', documento: 'CPF 321.654.987-00' };
 const joseLima: Responsavel = { nome: 'José Lima', parentesco: 'Tio', telefone: '(16) 99211-3080', documento: 'CNH 01234567890' };
 const autorizadosLima: Autorizado[] = [
   { nome: 'Ana Lima', parentesco: 'mãe', documento: 'Responsável legal', telefone: anaLima.telefone },
@@ -48,7 +49,7 @@ export function alunosIniciais(): Aluno[] {
     aluno({ id: 'maria-jose-fernandes', nome: 'Maria José Fernandes', nascimento: '28/07/2015', sexo: 'Feminino', modalidade: 'oficinas', turmaIds: ['artes'] }, 'Fernandes', '(16) 99731-4410'),
     {
       ...aluno({ id: 'matheus-lima-santos', nome: 'Matheus Lima Santos', nascimento: '14/03/2020', sexo: 'Masculino', modalidade: 'infantil', turmaIds: ['2a', 'musica'], irmaos: ['laura-lima'], endereco: 'Rua das Flores, 120, Jardim Paulista', escola: 'EMEI Jardim Paulista (manhã)', roupa: '6 / 29', alergia: 'Picada de abelha. Reação forte.', condicao: 'Asma. Bombinha fica na mochila.' }, 'Lima', anaLima.telefone),
-      responsaveis: [anaLima, mariaLima, joseLima], autorizados: autorizadosLima, emergencia: emergenciaLima,
+      responsaveis: [anaLima, ricardoSantos, mariaLima, joseLima], autorizados: autorizadosLima, emergencia: emergenciaLima,
       historico: [{ data: '02/02/2026', texto: 'Matrícula feita na Turma 2A.' }, { data: '02/02/2026', texto: 'Uso de imagem autorizado.' }, { data: '09/03/2026', texto: 'Entrou na Oficina de Música.' }],
     },
     aluno({ id: 'pedro-henrique-alves', nome: 'Pedro Henrique Alves', nascimento: '12/02/2017', sexo: 'Masculino', modalidade: 'contraturno', turmaIds: ['manha-a'] }, 'Alves', '(16) 99624-1188'),

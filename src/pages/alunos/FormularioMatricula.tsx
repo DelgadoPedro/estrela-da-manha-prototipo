@@ -8,14 +8,17 @@ import { IndicadorEtapas, SalvoAuto } from '../../components/Lista';
 import { EtiquetaModalidade } from '../../components/Etiqueta';
 import { NOME_MODALIDADE } from '../../data/tipos';
 import type { DadosForm, Modalidade } from '../../data/tipos';
-import { dataValida, idade, idadeTexto, mascaraCPF, mascaraData, mascaraRG, mascaraTelefone } from '../../utils/datas';
-import { CORES, ESCOLARIDADE, ESTADO_CIVIL, ETAPAS_CONTRATURNO, ETAPAS_INFANTIL, PARENTESCOS, autorizadosAuto, familiaAuto, formInicial, montarAluno, parentescoResp, reais, rendaFamilia } from './matriculaDados';
+import { comporEndereco, cpfCompleto, dataValida, enderecoVazio, idade, idadeTexto, lerDocumento, mascaraCPF, mascaraData, mascaraRG, mascaraTelefone, separarEndereco } from '../../utils/datas';
+import { CampoBusca } from '../../components/Lista';
+import { CamposEndereco } from './CamposEndereco';
+import { CORES, ESCOLARIDADE, ESTADO_CIVIL, ETAPAS_CONTRATURNO, ETAPAS_INFANTIL, PARENTESCOS, familiaAuto, formInicial, montarAluno, parentescoResp, pessoasCadastradas, podeBuscar, reais, rendaFamilia } from './matriculaDados';
 import { linhaIrmao } from './comum';
 
 // TODO(design): o Figma não mostra os erros da matrícula. Mensagens curtas e provisórias.
 const OBRIG = 'Preencha este campo.';
 const ESCOLHA = 'Escolha uma opção.';
 const SN = ['Sim', 'Não'];
+const AJUDA_PENDENTE = 'Se não tiver agora, pode deixar em branco. Fica como pendente para entregar depois.';
 
 /** Recria o formulário ao trocar de modalidade ou de rascunho. */
 export default function FormularioMatricula() {
@@ -71,16 +74,24 @@ function Formulario() {
   const ajudaIdade = (k: string) => { const i = idade(f[k]); return i !== null ? `${idadeTexto(f[k])}.` : undefined; };
 
   const irmao = f.temIrmao === 'Sim' ? s.alunos.find(a => a.id === f.irmaoId) : undefined;
-  const opcoesIrmao = s.alunos.filter(a => a.status !== 'Pendente').map(a => ({ v: a.id, t: linhaIrmao(a, s.turmas) }));
+  // Think Aloud: a lista com todos os alunos era difícil de usar; agora é uma busca pelo nome.
+  const [buscaIrmao, setBuscaIrmao] = useState('');
+  const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const achados = buscaIrmao.trim().length < 2 ? [] : s.alunos.filter(a => a.status !== 'Pendente' && norm(a.nome).includes(norm(buscaIrmao.trim()))).slice(0, 6);
+  const escolherIrmao = (id: string) => { const a = s.alunos.find(x => x.id === id); setV({ irmaoId: id, irmaoNome: a?.nome ?? '', irmaoParentesco: a?.sexo === 'Feminino' ? 'Irmã' : 'Irmão', usarMesmos: false, mesmoPai: '' }); setBuscaIrmao(''); setErros(e => ({ ...e, irmaoId: '' })); };
+  const paiDoIrmao = irmao?.responsaveis.find(r => r.parentesco === 'Pai');
   const artigo = irmao?.sexo === 'Feminino' ? 'da' : irmao?.sexo === 'Masculino' ? 'do' : 'de';
   const usarMesmos = (marcar: boolean) => {
     const r = irmao?.responsaveis[0];
     if (!marcar || !irmao || !r) { set('usarMesmos', marcar); return; }
     const pd = irmao.matricula?.dados ?? {};
+    const endIrmao = irmao.enderecoPartes ?? separarEndereco(irmao.endereco);
+    const endVazio = !comporEndereco(f.end ?? enderecoVazio());
     if (infantil) {
-      setV({ usarMesmos: true, maeNome: r.nome, maeParentesco: PARENTESCOS.includes(r.parentesco) ? r.parentesco : 'Outro', maeTel: r.telefone, maeRG: pd.maeRG ?? '', maeCPF: pd.maeCPF ?? '', maeNasc: pd.maeNasc ?? '', endereco: f.endereco || irmao.endereco });
+      const doc = lerDocumento(r.documento);
+      setV({ usarMesmos: true, maeNome: r.nome, maeParentesco: PARENTESCOS.includes(r.parentesco) ? r.parentesco : 'Outro', maeTel: r.telefone, maeRG: pd.maeRG ?? (doc.tipo === 'RG' ? doc.numero : ''), maeCPF: pd.maeCPF ?? (doc.tipo === 'CPF' ? doc.numero : ''), maeNasc: pd.maeNasc ?? '', end: endVazio ? endIrmao : f.end });
     } else {
-      setV({ usarMesmos: true, respNome: r.nome, respParentesco: ['Mãe', 'Pai'].includes(r.parentesco) ? r.parentesco : 'Outro', respParentescoQual: ['Mãe', 'Pai'].includes(r.parentesco) ? '' : r.parentesco, respTel: r.telefone, endereco: f.endereco || irmao.endereco });
+      setV({ usarMesmos: true, respNome: r.nome, respParentesco: ['Mãe', 'Pai'].includes(r.parentesco) ? r.parentesco : 'Outro', respParentescoQual: ['Mãe', 'Pai'].includes(r.parentesco) ? '' : r.parentesco, respTel: r.telefone, end: endVazio ? endIrmao : f.end });
     }
   };
   const blocoIrmao = (
@@ -88,7 +99,20 @@ function Formulario() {
       {O('temIrmao', 'Tem irmão ou irmã matriculado na ONG?', SN, { obrigatorio: true })}
       {f.temIrmao === 'Sim' && (
         <div className="bloco-irmao">
-          <CampoSelect rotulo="Irmão ou irmã" obrigatorio valor={f.irmaoId} vazio="" erro={erros.irmaoId} opcoes={opcoesIrmao} onChange={v => setV({ irmaoId: v, usarMesmos: false })} className="meia" />
+          {irmao ? (
+            <div className="irmao-escolhido">
+              <div><small>Irmão ou irmã *</small><strong>{linhaIrmao(irmao, s.turmas)}</strong></div>
+              <Botao tipo="discreto" onClick={() => setV({ irmaoId: '', irmaoNome: '', usarMesmos: false, mesmoPai: '' })}>Trocar</Botao>
+            </div>
+          ) : (
+            <div className="busca-irmao meia">
+              <p className="campo-rotulo"><b>Irmão ou irmã *</b></p>
+              <CampoBusca valor={buscaIrmao} onChange={setBuscaIrmao} placeholder="Digite o nome do irmão ou irmã" />
+              {achados.length > 0 && <ul className="lista-achados">{achados.map(a => <li key={a.id}><button type="button" onClick={() => escolherIrmao(a.id)}>{linhaIrmao(a, s.turmas)}</button></li>)}</ul>}
+              {buscaIrmao.trim().length >= 2 && achados.length === 0 && <p className="campo-ajuda">Nenhum aluno com esse nome.</p>}
+              {erros.irmaoId && <p className="campo-erro">Busque e escolha o irmão ou irmã.</p>}
+            </div>
+          )}
           {irmao && <CaixaSelecao marcada={!!f.usarMesmos} onChange={usarMesmos} rotulo={`Usar os mesmos responsáveis ${artigo} ${irmao.nome.split(' ')[0]}`} />}
         </div>
       )}
@@ -106,15 +130,17 @@ function Formulario() {
     const e: Record<string, string> = {};
     const req = (k: string, msg = OBRIG) => { const v = f[k]; if (!v || (Array.isArray(v) && !v.length) || (typeof v === 'string' && !v.trim())) e[k] = msg; };
     const data = (k: string) => { if (f[k] && !dataValida(f[k])) e[k] = 'Escreva a data no formato dd/mm/aaaa.'; };
+    const cpf = (k: string) => { if (!f[k]) e[k] = 'O CPF da criança é obrigatório.'; else if (!cpfCompleto(f[k])) e[k] = 'O CPF tem 11 números.'; };
+    const end = () => { const x = f.end ?? enderecoVazio(); if (!x.rua.trim()) e.endereco = 'Preencha a rua.'; else if (!x.numero.trim()) e.endereco = 'Preencha o número (ou escreva s/n).'; else if (!x.bairro.trim()) e.endereco = 'Preencha o bairro.'; };
     if (infantil) {
-      if (etapa === 1) { req('nome'); req('sexo', ESCOLHA); req('nascimento'); data('nascimento'); }
+      if (etapa === 1) { req('nome'); req('sexo', ESCOLHA); req('nascimento'); data('nascimento'); cpf('sus'); }
       if (etapa === 2) { req('temIrmao', ESCOLHA); if (f.temIrmao === 'Sim') req('irmaoId', ESCOLHA); req('maeNome'); req('maeParentesco', ESCOLHA); req('maeTel'); data('maeNasc'); }
-      if (etapa === 3) { req('paiInfo', ESCOLHA); if (f.paiInfo === 'Sim') { req('paiNome'); data('paiNasc'); } }
-      if (etapa === 4) req('endereco');
+      if (etapa === 3) { if (paiDoIrmao) req('mesmoPai', ESCOLHA); req('paiInfo', ESCOLHA); if (f.paiInfo === 'Sim') { req('paiNome'); data('paiNasc'); } }
+      if (etapa === 4) end();
       if (etapa === 5) { req('convulsao', ESCOLHA); for (const k of ['deficiencia', 'restricao', 'medicamento', 'alergia', 'cirurgia', 'problema']) { req(k, ESCOLHA); if (f[k] === 'Sim') req(`${k}Qual`); } }
       if (etapa === 6) { req('edfisica', ESCOLHA); req('fluor', ESCOLHA); req('imagem', ESCOLHA); req('turma', ESCOLHA); req('dataMatricula'); data('dataMatricula'); }
     } else {
-      if (etapa === 1) { req('nome'); req('nascimento'); data('nascimento'); req('endereco'); req('estuda', ESCOLHA); if (f.estuda === 'Sim') { req('escola'); req('serie'); } }
+      if (etapa === 1) { req('nome'); req('nascimento'); data('nascimento'); cpf('cpf'); end(); req('estuda', ESCOLHA); if (f.estuda === 'Sim') { req('escola'); req('serie'); } }
       if (etapa === 2) { req('temIrmao', ESCOLHA); if (f.temIrmao === 'Sim') req('irmaoId', ESCOLHA); req('respParentesco', ESCOLHA); if (f.respParentesco === 'Outro') req('respParentescoQual'); req('respNome'); req('respTel'); data('respNasc'); }
       if (etapa === 3) { req('beneficios', ESCOLHA); if (f.beneficios.includes('Outros')) req('beneficiosQual'); }
       if (etapa === 4) { for (const k of ['fala', 'convulsao', 'refeicoes', 'respiratoria']) req(k, ESCOLHA); for (const k of ['deficiencia', 'aprendizagem', 'alergia', 'medicamento']) { req(k, ESCOLHA); if (f[k] === 'Sim') req(`${k}Qual`); } }
@@ -147,14 +173,16 @@ function Formulario() {
 
   // Tabelas
   const familia = familiaAuto(f, irmao);
-  const addFam = () => set('familiaExtra', [...f.familiaExtra, { parentesco: '', nome: '', idade: '', esc: '', oc: '' }]);
+  const rendaAuto = (parentesco: string) => (parentesco === 'Pai' ? f.paiRenda : f.maeRenda) || '';
+  const addFam = () => set('familiaExtra', [...f.familiaExtra, { parentesco: '', nome: '', idade: '', esc: '', oc: '', renda: '' }]);
   const setFam = (i: number, k: string, v: string) => set('familiaExtra', f.familiaExtra.map((x: DadosForm, j: number) => (j === i ? { ...x, [k]: v } : x)));
   const tabelaFamilia = (
     <>
       <div className="tabela-simples"><table>
-        <thead><tr><th>Parentesco</th><th>Nome</th><th>Idade</th><th>Escolaridade</th>{infantil && <th>Ocupação</th>}</tr></thead>
+        <thead><tr><th>Parentesco</th><th>Nome</th><th>Idade</th><th>Escolaridade</th>{infantil && <th>Ocupação</th>}{infantil && <th>Renda (R$)</th>}</tr></thead>
         <tbody>
-          {familia.map(x => <tr key={x.nome}><td>{x.parentesco}</td><td>{x.nome}</td><td>{x.idade}</td><td>{x.esc}</td>{infantil && <td>{x.oc}</td>}</tr>)}
+          {f.nome && <tr className="linha-crianca"><td>Criança</td><td><b>{f.nome}</b></td><td>{idade(f.nascimento) ?? ''}</td><td>{f.serie || ''}</td>{infantil && <td />}{infantil && <td />}</tr>}
+          {familia.map(x => <tr key={x.nome}><td>{x.parentesco}</td><td>{x.nome}</td><td>{x.idade}</td><td>{x.esc}</td>{infantil && <td>{x.oc}</td>}{infantil && <td>{['Irmão', 'Irmã'].includes(x.parentesco) ? '' : rendaAuto(x.parentesco)}</td>}</tr>)}
           {f.familiaExtra.map((x: DadosForm, i: number) => (
             <tr key={i} className="linha-editavel">
               <td><input aria-label="Parentesco" value={x.parentesco} onChange={e => setFam(i, 'parentesco', e.target.value)} /></td>
@@ -162,6 +190,7 @@ function Formulario() {
               <td><input aria-label="Idade" value={x.idade} onChange={e => setFam(i, 'idade', e.target.value.replace(/\D/g, ''))} /></td>
               <td><input aria-label="Escolaridade" value={x.esc} onChange={e => setFam(i, 'esc', e.target.value)} /></td>
               {infantil && <td><input aria-label="Ocupação" value={x.oc} onChange={e => setFam(i, 'oc', e.target.value)} /></td>}
+              {infantil && <td><input aria-label="Renda (R$)" inputMode="decimal" placeholder="0,00" value={x.renda ?? ''} onChange={e => setFam(i, 'renda', e.target.value.replace(/[^\d.,]/g, ''))} /></td>}
             </tr>
           ))}
         </tbody>
@@ -169,13 +198,21 @@ function Formulario() {
       <div><Botao tipo="secundario" icone="adicionar" onClick={addFam}>Adicionar pessoa</Botao></div>
     </>
   );
-  const autos = autorizadosAuto(f);
+  const pessoas = pessoasCadastradas(f);
+  const autos = pessoas.filter(p => podeBuscar(f, p.chave));
   const totalAut = autos.length + f.autorizadosExtra.length;
+  const marcarBusca = (chave: string, v: boolean) => (chave.startsWith('familia') ? setFam(+chave.slice(7), 'busca', v as unknown as string) : set(chave, v));
   const setAut = (i: number, k: string, v: string) => set('autorizadosExtra', f.autorizadosExtra.map((x: DadosForm, j: number) => (j === i ? { ...x, [k]: k === 'telefone' ? mascaraTelefone(v) : v } : x)));
   const tabelaAut = (
     <div className="bloco">
       <p className="rotulo-solto">Pessoas autorizadas a buscar a criança (até 4)</p>
-      <div className="tabela-simples"><table>
+      {pessoas.length > 0 && (
+        <fieldset className="ja-cadastradas">
+          <legend>Quem já está no cadastro pode buscar?</legend>
+          <div className="marcas">{pessoas.map(p => <CaixaSelecao key={p.chave} marcada={podeBuscar(f, p.chave)} onChange={v => marcarBusca(p.chave, v)} rotulo={`${p.nome} (${(p.parentesco || '').toLowerCase()})`} />)}</div>
+        </fieldset>
+      )}
+      {totalAut > 0 && <div className="tabela-simples"><table>
         <thead><tr><th style={{ width: 56 }}>Nº</th><th>Nome</th><th style={{ width: 170 }}>Parentesco</th><th style={{ width: 185 }}>Telefone</th></tr></thead>
         <tbody>
           {autos.map((x, i) => <tr key={x.nome}><td>{i + 1}</td><td>{x.nome}</td><td>{x.parentesco}</td><td>{x.telefone}</td></tr>)}
@@ -188,7 +225,7 @@ function Formulario() {
             </tr>
           ))}
         </tbody>
-      </table></div>
+      </table></div>}
       <div><Botao tipo="secundario" icone="adicionar" disabled={totalAut >= 4} onClick={() => set('autorizadosExtra', [...f.autorizadosExtra, { nome: '', parentesco: '', telefone: '' }])}>Adicionar pessoa</Botao></div>
     </div>
   );
@@ -212,7 +249,7 @@ function Formulario() {
         {comParentesco && T('maeNasc', 'Data de nascimento', { mascara: mascaraData, ajuda: ajudaIdade('maeNasc') })}
         {T(`${p}Tel`, 'Telefone para contato', { obrigatorio: comParentesco, mascara: mascaraTelefone })}
         {T(`${p}RG`, 'RG', { mascara: mascaraRG })}
-        {T(`${p}CPF`, 'CPF', { pendente: comParentesco, mascara: mascaraCPF })}
+        {T(`${p}CPF`, 'CPF', { mascara: mascaraCPF, ajuda: comParentesco ? AJUDA_PENDENTE : undefined })}
         {S(`${p}EC`, 'Estado civil', ESTADO_CIVIL)}
         {S(`${p}Esc`, 'Escolaridade', ESCOLARIDADE)}
         {O(`${p}Cor`, 'Cor/Raça', CORES, { className: 'largura-toda' })}
@@ -229,24 +266,38 @@ function Formulario() {
           {T('nome', 'Nome da criança', { obrigatorio: true, className: 'largura-toda' })}
           {O('sexo', 'Sexo', ['Feminino', 'Masculino'], { obrigatorio: true })}
           {T('nascimento', 'Data de nascimento', { obrigatorio: true, mascara: mascaraData, ajuda: ajudaIdade('nascimento') })}
-          {T('sus', 'Cartão SUS (CPF da criança)', { pendente: true, mascara: mascaraCPF, placeholder: '000.000.000-00' })}
+          {T('sus', 'Cartão SUS (CPF da criança)', { obrigatorio: true, mascara: mascaraCPF })}
           {T('registro', 'Nº do registro de nascimento')}
           {O('cor', 'Cor/Raça', CORES, { className: 'largura-toda' })}
         </div>
       );
       case 2: return <>{blocoIrmao}{pessoa('mae', true)}</>;
-      case 3: return <>{O('paiInfo', 'Preencher os dados do pai?', ['Sim', 'Não informar'], { obrigatorio: true })}{f.paiInfo === 'Sim' && <><hr className="divisoria" />{pessoa('pai', false)}</>}</>;
+      case 3: return <>{paiDoIrmao && irmao && (
+        <div className="pergunta-pai">
+          <GrupoOpcoes rotulo={`O pai é o mesmo ${artigo} ${irmao.nome.split(' ')[0]} (${paiDoIrmao.nome})?`} obrigatorio valor={f.mesmoPai} erro={erros.mesmoPai} opcoes={SN} onChange={v => {
+            if (v === 'Sim') { const doc = lerDocumento(paiDoIrmao.documento); setV({ mesmoPai: 'Sim', paiInfo: 'Sim', paiNome: paiDoIrmao.nome, paiTel: paiDoIrmao.telefone, paiCPF: doc.tipo === 'CPF' ? doc.numero : f.paiCPF, paiRG: doc.tipo === 'RG' ? doc.numero : f.paiRG }); }
+            else setV({ mesmoPai: 'Não', ...(f.mesmoPai === 'Sim' ? { paiNome: '', paiTel: '', paiCPF: '', paiRG: '', paiInfo: '' } : {}) });
+            setErros(e => ({ ...e, mesmoPai: '' }));
+          }} />
+          {f.mesmoPai === 'Sim' && <p className="campo-ajuda">Os dados do pai vieram do cadastro {artigo} {irmao.nome.split(' ')[0]}. Confira e complete se precisar.</p>}
+          <hr className="divisoria" />
+        </div>
+      )}{O('paiInfo', 'Preencher os dados do pai?', ['Sim', 'Não informar'], { obrigatorio: true })}{f.paiInfo === 'Sim' && <><hr className="divisoria" />{pessoa('pai', false)}</>}</>;
       case 4: return (
         <>
-          {T('endereco', 'Endereço', { obrigatorio: true })}
+          <CamposEndereco valor={f.end ?? enderecoVazio()} onChange={x => { set('end', x); setErros(e => ({ ...e, endereco: '' })); }} erro={erros.endereco} />
           <p className="rotulo-solto">Composição familiar e situação socioeconômica</p>
           {tabelaFamilia}
           <p className="renda-familia">Renda da família: R$ {reais(rendaFamilia(f))}</p>
+          <p className="campo-ajuda">A renda da mãe e do pai vem das etapas anteriores. Para as outras pessoas da casa, escreva na coluna Renda.</p>
         </>
       );
       case 5: return (
         <>
-          <div className="meia">{T('ubs', 'UBS/USF utilizada')}</div>
+          <div className="grade-2">
+            {T('ubs', 'Posto de saúde que a família usa (UBS/USF)')}
+            {O('vacina', 'Carteira de vacinação', ['Entregue', 'Entregar depois'])}
+          </div>
           <div className="grade-2 perguntas">
             {SimQual('deficiencia', 'A criança tem alguma deficiência?')}
             {O('convulsao', 'Tem ou teve crise convulsiva?', SN, { obrigatorio: true })}
@@ -281,8 +332,8 @@ function Formulario() {
           {T('nome', 'Nome da criança', { obrigatorio: true, className: 'largura-toda' })}
           {T('nascimento', 'Data de nascimento', { obrigatorio: true, mascara: mascaraData, ajuda: ajudaIdade('nascimento') })}
           {T('rg', 'RG', { mascara: mascaraRG })}
-          {T('cpf', 'CPF', { pendente: true, mascara: mascaraCPF })}
-          {T('endereco', 'Endereço', { obrigatorio: true })}
+          {T('cpf', 'CPF da criança', { obrigatorio: true, mascara: mascaraCPF })}
+          <CamposEndereco valor={f.end ?? enderecoVazio()} onChange={x => { set('end', x); setErros(e => ({ ...e, endereco: '' })); }} erro={erros.endereco} />
           {O('estuda', 'A criança estuda?', SN, { obrigatorio: true, className: 'largura-toda' })}
           {f.estuda === 'Sim' && T('escola', 'Em qual escola?', { obrigatorio: true })}
           {f.estuda === 'Sim' && T('serie', 'Série', { obrigatorio: true })}
@@ -299,7 +350,7 @@ function Formulario() {
             {T('respTel', 'Telefone', { obrigatorio: true, mascara: mascaraTelefone })}
             {T('respRecado', 'Recado com')}
             {T('respRG', 'RG', { mascara: mascaraRG })}
-            {T('respCPF', 'CPF', { pendente: true, mascara: mascaraCPF })}
+            {T('respCPF', 'CPF', { mascara: mascaraCPF, ajuda: AJUDA_PENDENTE })}
             {T('respProf', 'Profissão')}
             {T('respLocal', 'Local de trabalho')}
             {T('respHor', 'Horário de trabalho')}
@@ -358,7 +409,7 @@ function Formulario() {
       <div className="matricula-corpo">
         <form className="form-matricula" noValidate onSubmit={e => { e.preventDefault(); if (ult) concluir(); else avancar(); }}>
           <div className="form-matricula-conteudo">
-            <header><small>Etapa {etapa} de {etapas.length}</small><h2>{etapas[etapa - 1]}</h2></header>
+            <header><small>Etapa {etapa} de {etapas.length}</small><h2>{etapas[etapa - 1]}</h2><p className="legenda-obrig">Campos com * são obrigatórios.</p></header>
             {infantil ? conteudoInfantil() : conteudoContraturno()}
           </div>
           <footer>

@@ -82,3 +82,39 @@ export function dataPorExtenso(s: string) {
   const d = lerData(s);
   return d ? `${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}` : '';
 }
+/** "14" vira "14:00" e "9" vira "09:00" ao sair do campo de horário. */
+export function completarHora(v: string) {
+  const d = v.replace(/\D/g, '');
+  if (!d) return '';
+  if (d.length <= 2) return `${pad(Math.min(+d, 23))}:00`;
+  if (d.length === 3) return `0${d[0]}:${d.slice(1)}`;
+  return `${d.slice(0, 2)}:${d.slice(2, 4)}`;
+}
+export function mascaraCEP(v: string) {
+  const d = v.replace(/\D/g, '').slice(0, 8);
+  return d.length <= 5 ? d : `${d.slice(0, 5)}-${d.slice(5)}`;
+}
+export const cpfCompleto = (v?: string) => (v ?? '').replace(/\D/g, '').length === 11;
+
+export interface PartesEndereco { cep: string; rua: string; numero: string; complemento: string; bairro: string; cidade: string }
+export const enderecoVazio = (): PartesEndereco => ({ cep: '', rua: '', numero: '', complemento: '', bairro: '', cidade: '' });
+/** Monta o texto do endereço a partir dos campos separados. */
+export function comporEndereco(p: PartesEndereco) {
+  const ruaNum = [p.rua.trim(), p.numero.trim()].filter(Boolean).join(', ');
+  const primeira = p.complemento.trim() ? `${ruaNum} (${p.complemento.trim()})` : ruaNum;
+  return [primeira, p.bairro.trim(), p.cidade.trim(), p.cep.trim() && `CEP ${p.cep.trim()}`].filter(Boolean).join(', ');
+}
+/** Separa um endereço antigo ("Rua das Flores, 120, Jardim Paulista") nos campos novos. */
+export function separarEndereco(s?: string): PartesEndereco {
+  const p = enderecoVazio();
+  const partes = (s ?? '').split(',').map(x => x.trim()).filter(Boolean);
+  const cep = partes.findIndex(x => /^CEP\s/i.test(x));
+  if (cep >= 0) { p.cep = partes[cep].replace(/^CEP\s*/i, ''); partes.splice(cep, 1); }
+  p.rua = partes[0] ?? '';
+  const comp = /^(.*)\((.*)\)$/.exec(partes[1] ?? '');
+  p.numero = comp ? comp[1].trim() : partes[1] ?? '';
+  p.complemento = comp ? comp[2].trim() : '';
+  p.bairro = partes[2] ?? '';
+  p.cidade = partes.slice(3).join(', ');
+  return p;
+}

@@ -16,6 +16,13 @@ export const alunosDaTurma = (t: Turma, alunos: Aluno[]) => alunos.filter(a => a
 
 export const comTitulo = (p: string) => (/^Prof/.test(p) ? p : `Prof. ${p}`);
 export const semTitulo = (p: string) => p.replace(/^Prof\.ª? /, '');
+const DIA_CURTO: Record<string, string> = { Segunda: 'seg', 'Terça': 'ter', Quarta: 'qua', Quinta: 'qui', Sexta: 'sex', 'Sábado': 'sáb' };
+/** "seg e qua · 14:00 às 15:30" (agrupa os dias com o mesmo horário). */
+export function horariosTexto(t: Turma) {
+  const grupos = new Map<string, string[]>();
+  for (const h of t.horarios) { const k = `${h.inicio} às ${h.fim}`; grupos.set(k, [...(grupos.get(k) ?? []), DIA_CURTO[h.dia] ?? h.dia]); }
+  return [...grupos].map(([hora, dias]) => `${dias.length > 1 ? `${dias.slice(0, -1).join(', ')} e ${dias[dias.length - 1]}` : dias[0]} · ${hora}`).join('; ');
+}
 
 const MOTIVOS = ['Turma encerrada', 'Sem professor', 'Poucos alunos', 'Outro'];
 
@@ -37,7 +44,7 @@ export function JanelaDesativarTurmas({ turmas, fechar, confirmar }: { turmas: T
   const [outro, setOutro] = useState('');
   const um = turmas.length === 1;
   return (
-    <JanelaConfirmacao titulo={um ? `Desativar ${turmas[0].nome}?` : `Desativar ${turmas.length} turmas?`} texto={`Dá para reativar depois. O histórico ${um ? 'da turma' : 'das turmas'} continua guardado.`} icone="arquivar" perigo fechar={fechar} largura={720}>
+    <JanelaConfirmacao titulo={um ? `Desativar ${turmas[0].nome}?` : `Desativar ${turmas.length} turmas?`} texto={`Use quando ${um ? 'a turma acaba ou para' : 'as turmas acabam ou param'}. ${um ? 'A chamada e o histórico continuam guardados' : 'As chamadas e o histórico continuam guardados'}, e dá para reativar depois.`} icone="arquivar" perigo fechar={fechar} largura={720}>
       <CamposMotivo dia={dia} setDia={setDia} motivo={motivo} setMotivo={setMotivo} outro={outro} setOutro={setOutro} rotuloDia="Dia da desativação" />
       <BotoesJanela>
         <Botao tipo="secundario" largo icone="voltar" onClick={fechar}>Voltar</Botao>
@@ -72,7 +79,7 @@ export function JanelaRemoverTurma({ turma, fechar, desativar, apagar }: { turma
     );
   }
   return (
-    <JanelaConfirmacao key="motivo" titulo={`Remover ${turma.nome}?`} texto="Antes de continuar, diga o dia e o motivo." icone="lixeira" perigo fechar={fechar} largura={720}>
+    <JanelaConfirmacao key="motivo" titulo={`Remover ${turma.nome}?`} texto={`Remover apaga a turma e as chamadas para sempre. Use só para turma criada por engano.${turma.ativa ? ' Se a turma acabou, prefira desativar: o histórico fica guardado.' : ''} Antes de continuar, diga o dia e o motivo.`} icone="lixeira" perigo fechar={fechar} largura={720}>
       <CamposMotivo dia={dia} setDia={setDia} motivo={motivo} setMotivo={setMotivo} outro={outro} setOutro={setOutro} rotuloDia="Dia" />
       <BotoesJanela>
         <Botao tipo="secundario" largo onClick={fechar}>Voltar</Botao>

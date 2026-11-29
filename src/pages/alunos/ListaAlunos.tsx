@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useStore } from '../../store/store';
 import { BarraCaminho, Pagina } from '../../components/Layout';
 import { Botao } from '../../components/Botao';
 import { CaixaSelecao } from '../../components/Campo';
-import { CampoBusca, Filtro } from '../../components/Lista';
+import { CampoBusca, Filtro, cliqueLinha } from '../../components/Lista';
 import { EtiquetaModalidade, EtiquetaStatus, InfoPendencias } from '../../components/Etiqueta';
 import { Icone } from '../../components/Icone';
 import { JanelaDesativar, JanelaRemover, pendenciasAluno, turmaPrincipal } from './comum';
@@ -17,6 +17,7 @@ const plural = (n: number, s: string, p: string) => `${n} ${n === 1 ? s : p}`;
 export default function ListaAlunos() {
   const { s, d, aviso } = useStore();
   const [params] = useSearchParams();
+  const nav = useNavigate();
   const [busca, setBusca] = useState('');
   const [modalidade, setModalidade] = useState('Todas');
   const [turma, setTurma] = useState('Todas');
@@ -98,18 +99,18 @@ export default function ListaAlunos() {
                 <th style={{ width: 220 }}>Modalidade</th>
                 <th style={{ width: 180 }}>Turma</th>
                 <th style={{ width: 150 }}>Status</th>
-                <th style={{ width: 52 }}><span className="sr-only">Abrir ficha</span></th>
+                <th style={{ width: 52 }}><span className="sr-only">Ver ficha</span></th>
               </tr>
             </thead>
             <tbody>
               {lista.map(a => (
-                <tr key={a.id} className={sel.includes(a.id) ? 'sel' : ''}>
+                <tr key={a.id} className={`linha-clicavel ${sel.includes(a.id) ? 'sel' : ''}`} {...cliqueLinha(() => nav(destino(a)))}>
                   <td className="col-sel"><CaixaSelecao oculto rotulo={`Selecionar ${a.nome}`} marcada={sel.includes(a.id)} onChange={v => setSel(v ? [...sel, a.id] : sel.filter(i => i !== a.id))} /></td>
                   <td><Link className="link-nome" to={destino(a)}>{a.nome}</Link></td>
                   <td><EtiquetaModalidade m={a.modalidade} /></td>
                   <td>{linhaTurma(a)}</td>
                   <td><span className="status-com-info"><EtiquetaStatus status={a.status} />{a.status === 'Pendente' && <InfoPendencias nome={a.nome} itens={pendenciasAluno(a)} />}</span></td>
-                  <td><Link className="seta-linha" to={destino(a)} aria-label={`Abrir ficha de ${a.nome}`}><Icone nome="avancar" tam={18} /></Link></td>
+                  <td><Link className="seta-linha" to={destino(a)} aria-label={`Ver ficha de ${a.nome}`} title="Ver ficha"><Icone nome="ver" tam={20} /></Link></td>
                 </tr>
               ))}
             </tbody>

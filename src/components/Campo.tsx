@@ -2,6 +2,10 @@ import { useId } from 'react';
 import type { ReactNode } from 'react';
 import { Icone } from './Icone';
 import { EtiquetaPendente } from './Etiqueta';
+import { mascaraCEP, mascaraCPF, mascaraData, mascaraHora, mascaraTelefone } from '../utils/datas';
+
+/** Exemplo de formato para os campos com máscara (Think Aloud: faltava indicar o formato). */
+const EXEMPLO = new Map<unknown, string>([[mascaraData, 'dd/mm/aaaa'], [mascaraTelefone, '(00) 00000-0000'], [mascaraCPF, '000.000.000-00'], [mascaraHora, '00:00'], [mascaraCEP, '00000-000']]);
 
 interface BaseCampo {
   rotulo: string;
@@ -38,7 +42,7 @@ export function Campo({ rotulo, valor, onChange, obrigatorio, erro, ajuda, pende
   const estado = erro ? 'erro' : antes !== undefined ? 'alterado' : mostraPendente ? 'pendente' : '';
   const props = {
     id, value: valor, readOnly: soLeitura, required: obrigatorio, autoFocus,
-    placeholder: mostraPendente ? 'Não informado' : placeholder,
+    placeholder: mostraPendente ? 'Não informado' : placeholder ?? EXEMPLO.get(mascara),
     'aria-invalid': erro ? true : undefined,
     'aria-describedby': erro || ajuda || antes !== undefined ? `${id}-m` : undefined,
     className: `caixa ${estado}`,

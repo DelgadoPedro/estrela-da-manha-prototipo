@@ -4,15 +4,16 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useStore } from '../../store/store';
 import { BarraCaminho, Pagina } from '../../components/Layout';
 import { Botao } from '../../components/Botao';
-import { Abas, SalvoAuto } from '../../components/Lista';
+import { Abas } from '../../components/Lista';
 import { EtiquetaModalidade, EtiquetaStatus } from '../../components/Etiqueta';
 import { BotoesJanela, JanelaConfirmacao } from '../../components/Janela';
-import { CampoBusca } from '../../components/Lista';
+import { CampoBusca, CaixaAviso } from '../../components/Lista';
 import { CaixaSelecao } from '../../components/Campo';
 import { Icone } from '../../components/Icone';
-import { FILTROS, JanelaDesativarTurmas, JanelaRemoverTurma, alunosDaTurma, semTitulo } from './comum';
+import { FILTROS, JanelaDesativarTurmas, JanelaRemoverTurma, alunosDaTurma, comTitulo, horariosTexto, semTitulo } from './comum';
+import { JanelaGerar, useGerar } from '../relatorios/comum';
 import { datasDeAula, frequenciaAluno } from '../../data/turmas';
-import { hoje, idadeTexto, nomeDia, nomeDiaMin, ordemData, siglaDia } from '../../utils/datas';
+import { hoje, horaAgora, idadeTexto, nomeDia, nomeDiaMin, ordemData, siglaDia } from '../../utils/datas';
 import { NOME_MODALIDADE } from '../../data/tipos';
 import type { Aluno, Marca, Turma } from '../../data/tipos';
 import { turmaPrincipal } from '../alunos/comum';
@@ -35,19 +36,33 @@ function AbaChamada({ t, alunos, data, setData }: { t: Turma; alunos: Aluno[]; d
   const { d } = useStore();
   const dia = t.chamadas[data] ?? {};
   const c = contar(t, data, alunos);
-  const marcar = (id: string, m: Marca) => d({ t: 'marcarChamada', turmaId: t.id, data, alunoId: id, marca: dia[id]?.m === m ? null : m });
+  // Think Aloud: faltava ver que a marcação foi salva e perceber quando a aula escolhida não é a de hoje.
+  const [salvo, setSalvo] = useState<{ n: number; texto: string } | null>(null);
+  const [limpar, setLimpar] = useState(false);
+  const ehHoje = data === hoje();
+  const NOMES: Record<Marca, string> = { P: 'Presença', F: 'Falta', J: 'Falta justificada' };
+  const marcar = (a: Aluno, m: Marca) => {
+    const tirar = dia[a.id]?.m === m;
+    d({ t: 'marcarChamada', turmaId: t.id, data, alunoId: a.id, marca: tirar ? null : m });
+    setSalvo(x => ({ n: (x?.n ?? 0) + 1, texto: `${tirar ? 'Marcação de' : `${NOMES[m]} de`} ${a.nome.split(' ')[0]} ${tirar ? 'desfeita' : 'salva'} às ${horaAgora()}` }));
+  };
   return (
     <div className="aba-chamada">
       <div className="chamada-topo">
-        <div className="select-caixa select-aula">
-          <select aria-label="Dia da aula" className="caixa" value={data} onChange={e => setData(e.target.value)}>
-            {datasDaTurma(t).map(x => <option key={x} value={x}>Aula de {nomeDiaMin(x)}, {x}</option>)}
+        <div className={`select-caixa select-aula ${ehHoje ? 'hoje' : 'outro-dia'}`}>
+          <select aria-label="Dia da aula" aria-describedby="aviso-dia" className="caixa" value={data} onChange={e => { setData(e.target.value); setSalvo(null); }}>
+            {datasDaTurma(t).map(x => <option key={x} value={x}>Aula de {nomeDiaMin(x)}, {x}{x === hoje() ? ' (hoje)' : ''}</option>)}
           </select>
           <Icone nome="abaixo" />
         </div>
         <p className="chamada-resumo" role="status">Presentes {c.p} · Faltas {c.f} · Justificadas {c.j} · Sem marcar {c.sem}</p>
-        <SalvoAuto />
-        <Botao tipo="secundario" onClick={() => d({ t: 'marcarTodos', turmaId: t.id, data, ids: alunos.map(a => a.id) })}>Marcar todos presentes</Botao>
+        <Botao tipo="secundario" onClick={() => { d({ t: 'marcarTodos', turmaId: t.id, data, ids: alunos.map(a => a.id) }); setSalvo(x => ({ n: (x?.n ?? 0) + 1, texto: `Presenças salvas às ${horaAgora()}` })); }}>Marcar todos presentes</Botao>
+      </div>
+      <div id="aviso-dia" className={`aviso-dia ${ehHoje ? 'hoje' : 'outro-dia'}`}>
+        <Icone nome={ehHoje ? 'feito' : 'alerta'} tam={18} />
+        {ehHoje ? <span>Chamada da aula de <b>hoje</b>, {data}.</span> : <span>Atenção: esta é a aula de <b>{nomeDiaMin(data)}, {data}</b>, não a de hoje ({hoje()}).</span>}
+        <span className="espaco" />
+        <span className={`salvo-agora ${salvo ? 'mostrar' : ''}`} key={salvo?.n} role="status">{salvo ? <><Icone nome="feito" tam={16} />{salvo.texto}</> : <><Icone nome="feito" tam={16} />Tudo salvo automaticamente</>}</span>
       </div>
       <div className="chamada-lista">
         {alunos.map(a => {
@@ -57,16 +72,30 @@ function AbaChamada({ t, alunos, data, setData }: { t: Turma; alunos: Aluno[]; d
               <div className="chamada-principal">
                 <strong id={`ch-${a.id}`}>{a.nome}</strong>
                 <div className="marcas-chamada" role="group" aria-labelledby={`ch-${a.id}`}>
-                  <button type="button" aria-pressed={r?.m === 'P'} className={r?.m === 'P' ? 'p' : ''} onClick={() => marcar(a.id, 'P')}>Presente</button>
-                  <button type="button" aria-pressed={r?.m === 'F'} className={r?.m === 'F' ? 'f' : ''} onClick={() => marcar(a.id, 'F')}>Falta</button>
-                  <button type="button" aria-pressed={r?.m === 'J'} className={r?.m === 'J' ? 'j' : ''} onClick={() => marcar(a.id, 'J')}>Falta justificada</button>
+                  <button type="button" aria-pressed={r?.m === 'P'} className={r?.m === 'P' ? 'p' : ''} onClick={() => marcar(a, 'P')}>Presente</button>
+                  <button type="button" aria-pressed={r?.m === 'F'} className={r?.m === 'F' ? 'f' : ''} onClick={() => marcar(a, 'F')}>Falta</button>
+                  <button type="button" aria-pressed={r?.m === 'J'} className={r?.m === 'J' ? 'j' : ''} onClick={() => marcar(a, 'J')}>Falta justificada</button>
                 </div>
               </div>
               {r?.m === 'J' && <input className="caixa motivo-falta" aria-label={`Motivo da falta de ${a.nome}`} value={r.motivo ?? ''} onChange={e => d({ t: 'motivoChamada', turmaId: t.id, data, alunoId: a.id, motivo: e.target.value })} />}
             </div>
           );
         })}
+        <div className="chamada-fim">
+          <span><Icone nome="feito" tam={18} />Tudo salvo. Não precisa apertar nenhum botão para salvar.</span>
+          <span className="dica-desfazer">Marcou errado? Clique de novo na opção para desmarcar.</span>
+          <span className="espaco" />
+          <Botao tipo="discreto" icone="lixeira" disabled={c.sem === alunos.length} onClick={() => setLimpar(true)}>Limpar chamada deste dia</Botao>
+        </div>
       </div>
+      {limpar && (
+        <JanelaConfirmacao titulo={`Limpar a chamada de ${data}?`} texto="Todas as marcações desse dia somem e os alunos voltam para sem marcar." icone="lixeira" perigo fechar={() => setLimpar(false)}>
+          <BotoesJanela>
+            <Botao tipo="secundario" largo onClick={() => setLimpar(false)}>Voltar</Botao>
+            <Botao tipo="perigo-cheio" largo onClick={() => { d({ t: 'limparChamada', turmaId: t.id, data }); setLimpar(false); setSalvo(x => ({ n: (x?.n ?? 0) + 1, texto: `Chamada de ${data} limpa` })); }}>Limpar chamada</Botao>
+          </BotoesJanela>
+        </JanelaConfirmacao>
+      )}
     </div>
   );
 }
@@ -76,18 +105,18 @@ function SeloFreq({ f }: { f: number | null }) {
   return <>{f}%{f < 70 ? <span className="selo-baixa">Baixa</span> : f < 80 ? <span className="selo-atencao">Atenção</span> : null}</>;
 }
 
-function AbaAlunos({ t, alunos, tirar }: { t: Turma; alunos: Aluno[]; tirar: (a: Aluno) => void }) {
+function AbaAlunos({ t, alunos, tirar, saude }: { t: Turma; alunos: Aluno[]; tirar: (a: Aluno) => void; saude: () => void }) {
   const livres = t.vagas - alunos.length;
   return (
     <div className="aba-alunos">
-      <div className="alunos-topo"><strong>{alunos.length} {alunos.length === 1 ? 'aluno' : 'alunos'} na turma · {livres} {livres === 1 ? 'vaga livre' : 'vagas livres'}</strong><span>A frequência não conta as faltas justificadas.</span></div>
+      <div className="alunos-topo"><strong>{alunos.length} {alunos.length === 1 ? 'aluno' : 'alunos'} na turma · {livres} {livres === 1 ? 'vaga livre' : 'vagas livres'}</strong><span>A frequência não conta as faltas justificadas.</span><span className="espaco" /><Botao tipo="secundario" icone="saude" onClick={saude}>Alergias da turma</Botao></div>
       <div className="lista-rola">
         <table className="tabela-leve">
           <thead><tr><th>Aluno</th><th style={{ width: 280 }}>Frequência</th><th style={{ width: 190 }}><span className="sr-only">Ação</span></th></tr></thead>
           <tbody>
             {alunos.map(a => (
               <tr key={a.id}>
-                <td><Link className="link-sublinhado" to={`/alunos/${a.id}`}>{a.nome}</Link></td>
+                <td><Link className="link-sublinhado" to={`/alunos/${a.id}`} state={{ de: `/turmas/${t.id}?aba=alunos` }}>{a.nome}</Link></td>
                 <td className="freq"><SeloFreq f={frequenciaAluno(t, a.id)} /></td>
                 <td><Botao tipo="secundario" onClick={() => tirar(a)} rotulo={`Tirar ${a.nome} da turma`}>Tirar da turma</Botao></td>
               </tr>
@@ -99,14 +128,17 @@ function AbaAlunos({ t, alunos, tirar }: { t: Turma; alunos: Aluno[]; tirar: (a:
   );
 }
 
-function AbaFrequencia({ t, alunos, abrirDia }: { t: Turma; alunos: Aluno[]; abrirDia: (d: string) => void }) {
+function AbaFrequencia({ t, alunos, abrirDia, lista }: { t: Turma; alunos: Aluno[]; abrirDia: (d: string) => void; lista: () => void }) {
   const [modo, setModo] = useState<'aluno' | 'aula'>('aluno');
   const datas = useMemo(() => Object.keys(t.chamadas).sort((a, b) => ordemData(a) - ordemData(b)).slice(-7), [t.chamadas]);
   const seg = (
-    <div className="segmentado" role="group" aria-label="Ver frequência">
-      <button type="button" aria-pressed={modo === 'aluno'} onClick={() => setModo('aluno')}>Por aluno</button>
-      <button type="button" aria-pressed={modo === 'aula'} onClick={() => setModo('aula')}>Por aula</button>
-    </div>
+    <>
+      <div className="segmentado" role="group" aria-label="Ver frequência">
+        <button type="button" aria-pressed={modo === 'aluno'} onClick={() => setModo('aluno')}>Por aluno</button>
+        <button type="button" aria-pressed={modo === 'aula'} onClick={() => setModo('aula')}>Por aula</button>
+      </div>
+      <Botao tipo="secundario" icone="documento" onClick={lista}>Gerar lista de presença</Botao>
+    </>
   );
   if (modo === 'aula') {
     return (
@@ -176,7 +208,7 @@ function AbaDados({ t, alunos, desativar, remover, reativar }: { t: Turma; aluno
         <Dado r="Nome da turma">{t.nome}</Dado>
         <Dado r="Modalidade"><EtiquetaModalidade m={t.modalidade} /></Dado>
         <Dado r="Situação"><EtiquetaStatus status={t.ativa ? 'Ativa' : 'Inativa'} /></Dado>
-        <Dado r="Professor">{semTitulo(t.professor)}</Dado>
+        <Dado r="Professor(a)">{semTitulo(t.professor)}</Dado>
         <Dado r="Sala ou local">{t.sala || 'Não informado'}</Dado>
         <Dado r="Vagas">{alunos.length} de {t.vagas} ({t.vagas - alunos.length} {t.vagas - alunos.length === 1 ? 'livre' : 'livres'})</Dado>
         <Dado r="Dias e horários">{t.horarios.map(h => <span className="bloco-linha" key={h.dia}>{h.dia} · {h.inicio} às {h.fim}</span>)}</Dado>
@@ -213,6 +245,7 @@ function JanelaAdicionar({ t, alunos, fechar, adicionou }: { t: Turma; alunos: A
     return (
       <JanelaConfirmacao key="confirmar" titulo={`Adicionar ${qtd} à ${t.nome}?`} texto={`Depois disso, ${livres - sel.length === 1 ? 'resta 1 vaga' : `restam ${livres - sel.length} vagas`}.`} icone="adicionar" fechar={fechar} largura={640}>
         <ul className="lista-compacta">{escolhidos.map(a => <li key={a.id}>{a.nome}</li>)}</ul>
+        <CaixaAviso icone="info" titulo="Dias e horários da turma" texto={`${horariosTexto(t)} · ${comTitulo(t.professor)}. Avise a família.`} />
         <BotoesJanela>
           <Botao tipo="secundario" largo onClick={() => setConfirmar(false)}>Voltar</Botao>
           <Botao largo icone="adicionar" onClick={add}>{sel.length === 1 ? 'Adicionar aluno' : 'Adicionar alunos'}</Botao>
@@ -254,7 +287,8 @@ export default function PaginaTurma() {
   const aba = params.get('aba') ?? 'chamada';
   const [dataEsc, setDataEsc] = useState(params.get('data') ?? hoje());
   const [tirar, setTirar] = useState<Aluno | null>(null);
-  const [janela, setJanela] = useState<'adicionar' | 'desativar' | 'remover' | null>(null);
+  const [janela, setJanela] = useState<'adicionar' | 'desativar' | 'remover' | 'frequencia' | 'saude' | null>(null);
+  const gerar = useGerar();
   if (!t) return <Pagina><BarraCaminho voltar="/turmas" /></Pagina>;
   const alunos = alunosDaTurma(t, s.alunos);
   const lista = `/turmas/lista/${t.modalidade}`;
@@ -266,7 +300,7 @@ export default function PaginaTurma() {
         <h1>{t.nome}</h1>
         <EtiquetaStatus status={t.ativa ? 'Ativa' : 'Inativa'} />
         <EtiquetaModalidade m={t.modalidade} />
-        <strong>{alunos.length} de {t.vagas} vagas</strong>
+        <span className="turma-info"><span>{comTitulo(t.professor)}</span><strong>{alunos.length} {alunos.length === 1 ? 'aluno' : 'alunos'} · {t.vagas - alunos.length} {t.vagas - alunos.length === 1 ? 'vaga livre' : 'vagas livres'} de {t.vagas}</strong></span>
         <span className="espaco" />
         <Botao tipo="secundario" icone="editar" para={`/turmas/${t.id}/editar`}>Editar turma</Botao>
         <Botao icone="adicionar" onClick={() => setJanela('adicionar')}>Adicionar aluno</Botao>
@@ -275,8 +309,8 @@ export default function PaginaTurma() {
         <Abas rotulo="Partes da turma" atual={aba} abas={ABAS} onChange={v => setParams({ aba: v }, { replace: true })} />
         <div className="aba-conteudo" role="tabpanel">
           {aba === 'chamada' && <AbaChamada t={t} alunos={alunos} data={dataEsc} setData={setDataEsc} />}
-          {aba === 'alunos' && <AbaAlunos t={t} alunos={alunos} tirar={setTirar} />}
-          {aba === 'frequencia' && <AbaFrequencia t={t} alunos={alunos} abrirDia={abrirDia} />}
+          {aba === 'alunos' && <AbaAlunos t={t} alunos={alunos} tirar={setTirar} saude={() => setJanela('saude')} />}
+          {aba === 'frequencia' && <AbaFrequencia t={t} alunos={alunos} abrirDia={abrirDia} lista={() => setJanela('frequencia')} />}
           {aba === 'dados' && <AbaDados t={t} alunos={alunos} desativar={() => setJanela('desativar')} remover={() => setJanela('remover')} reativar={() => { d({ t: 'reativarTurma', id: t.id }); aviso(`${t.nome} reativada`); }} />}
         </div>
       </section>
@@ -288,6 +322,7 @@ export default function PaginaTurma() {
           </BotoesJanela>
         </JanelaConfirmacao>
       )}
+      {(janela === 'frequencia' || janela === 'saude') && <JanelaGerar tipo={janela} turmaInicial={t.id} de={`/turmas/${t.id}?aba=${aba}`} fechar={() => setJanela(null)} gerar={p => { gerar(p); nav('/relatorios/pronto'); }} />}
       {janela === 'adicionar' && <JanelaAdicionar t={t} alunos={alunos} fechar={() => setJanela(null)} adicionou={() => { setJanela(null); setParams({ aba: 'alunos' }, { replace: true }); }} />}
       {janela === 'desativar' && <JanelaDesativarTurmas turmas={[t]} fechar={() => setJanela(null)} confirmar={(data, motivo) => { d({ t: 'desativarTurmas', ids: [t.id], data, motivo }); aviso(`${t.nome} desativada`); nav(lista); }} />}
       {janela === 'remover' && <JanelaRemoverTurma turma={t} fechar={() => setJanela(null)} desativar={(data, motivo) => { d({ t: 'desativarTurmas', ids: [t.id], data, motivo }); aviso(`${t.nome} desativada`); nav(lista); }} apagar={() => { d({ t: 'removerTurma', id: t.id }); aviso(`${t.nome} removida`); nav(lista); }} />}

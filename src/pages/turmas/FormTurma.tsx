@@ -5,7 +5,7 @@ import { BarraCaminho, Pagina } from '../../components/Layout';
 import { Botao } from '../../components/Botao';
 import { Campo, GrupoOpcoes } from '../../components/Campo';
 import { BotoesJanela, JanelaConfirmacao } from '../../components/Janela';
-import { dataValida, mascaraData, mascaraHora, ordemData } from '../../utils/datas';
+import { completarHora, dataValida, mascaraData, mascaraHora, ordemData } from '../../utils/datas';
 import { FILTROS } from './comum';
 import type { HorarioDia, Modalidade, Turma } from '../../data/tipos';
 
@@ -39,7 +39,7 @@ export default function FormTurma() {
   const errosHora = f.horarios.filter(h => horaValida(h.inicio) && horaValida(h.fim) && h.fim <= h.inicio).map(h => h.dia);
   const erroFim = f.encerramento && dataValida(f.encerramento) && dataValida(f.inicio) && ordemData(f.encerramento) < ordemData(f.inicio);
   const temErro = nomeDuplicado || errosHora.length > 0 || !!erroFim || vagasPoucas;
-  const ROTULOS: Record<keyof FormT, string> = { modalidade: 'Modalidade', nome: 'Nome da turma', professor: 'Professor', sala: 'Sala ou local', observacoes: 'Observações', horarios: 'Dias e horários', inicio: 'Início das aulas', encerramento: 'Encerramento', vagas: 'Número de vagas' };
+  const ROTULOS: Record<keyof FormT, string> = { modalidade: 'Modalidade', nome: 'Nome da turma', professor: 'Professor(a)', sala: 'Sala ou local', observacoes: 'Observações', horarios: 'Dias e horários', inicio: 'Início das aulas', encerramento: 'Encerramento', vagas: 'Número de vagas' };
   const mudancas = (Object.keys(ROTULOS) as (keyof FormT)[]).filter(k => JSON.stringify(f[k]) !== JSON.stringify(orig[k]));
   const completo = !!f.modalidade && !!f.nome.trim() && !!f.professor.trim() && f.horarios.length > 0 && f.horarios.every(h => horaValida(h.inicio) && horaValida(h.fim)) && dataValida(f.inicio) && f.vagas > 0;
   const pronto = completo && !temErro;
@@ -76,7 +76,7 @@ export default function FormTurma() {
             <GrupoOpcoes rotulo="Modalidade" obrigatorio valor={f.modalidade} onChange={v => set('modalidade', v)} opcoes={MODS} />
             <Campo rotulo="Nome da turma" obrigatorio placeholder="Ex.: Oficina de Judô" valor={f.nome} onChange={v => set('nome', v)} erro={nomeDuplicado ? 'Já existe uma turma com esse nome. Escolha outro nome.' : undefined} />
             <div className="grade-2 estreita">
-              <Campo rotulo="Nome do professor" obrigatorio placeholder="Nome completo" valor={f.professor} onChange={v => set('professor', v)} />
+              <Campo rotulo="Nome do(a) professor(a)" obrigatorio placeholder="Nome completo" valor={f.professor} onChange={v => set('professor', v)} />
               <Campo rotulo="Sala ou local" placeholder="Ex.: Sala 2" valor={f.sala} onChange={v => set('sala', v)} />
             </div>
             <Campo multilinha rotulo="Observações" placeholder="Opcional. Ex.: material que precisa levar" valor={f.observacoes} onChange={v => set('observacoes', v)} />
@@ -93,16 +93,16 @@ export default function FormTurma() {
             </fieldset>
             <fieldset className="horarios">
               <legend>Horário de cada dia *</legend>
-              {f.horarios.length === 0 && <p className="campo-ajuda">Marque os dias acima para informar o horário de cada um.</p>}
+              {f.horarios.length === 0 ? <p className="campo-ajuda">Marque os dias acima para informar o horário de cada um.</p> : <p className="campo-ajuda">Formato de 24 horas, por exemplo 14:00 ou 15:30. Se escrever só “14”, completa para 14:00.</p>}
               {f.horarios.map(h => {
                 const erro = errosHora.includes(h.dia);
                 return (
                   <div key={h.dia}>
                     <div className="linha-horario">
                       <strong>{h.dia}</strong>
-                      <input className="caixa" aria-label={`${h.dia}, início`} placeholder="00:00" value={h.inicio} onChange={e => setHora(h.dia, 'inicio', e.target.value)} />
+                      <input className="caixa" aria-label={`${h.dia}, início`} placeholder="00:00" value={h.inicio} onChange={e => setHora(h.dia, 'inicio', e.target.value)} onBlur={e => set('horarios', f.horarios.map(x => (x.dia === h.dia ? { ...x, inicio: completarHora(e.target.value) } : x)))} />
                       <span>às</span>
-                      <input className={`caixa ${erro ? 'erro' : ''}`} aria-invalid={erro || undefined} aria-label={`${h.dia}, fim`} placeholder="00:00" value={h.fim} onChange={e => setHora(h.dia, 'fim', e.target.value)} />
+                      <input className={`caixa ${erro ? 'erro' : ''}`} aria-invalid={erro || undefined} aria-label={`${h.dia}, fim`} placeholder="00:00" value={h.fim} onChange={e => setHora(h.dia, 'fim', e.target.value)} onBlur={e => set('horarios', f.horarios.map(x => (x.dia === h.dia ? { ...x, fim: completarHora(e.target.value) } : x)))} />
                     </div>
                     {erro && <p className="campo-erro">{h.dia}: o fim precisa ser depois do início.</p>}
                   </div>

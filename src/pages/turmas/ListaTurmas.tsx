@@ -4,7 +4,7 @@ import { useStore } from '../../store/store';
 import { BarraCaminho, Pagina } from '../../components/Layout';
 import { Botao } from '../../components/Botao';
 import { CaixaSelecao } from '../../components/Campo';
-import { CampoBusca, Filtro } from '../../components/Lista';
+import { CampoBusca, Filtro, cliqueLinha } from '../../components/Lista';
 import { EtiquetaModalidade, EtiquetaStatus } from '../../components/Etiqueta';
 import { Icone } from '../../components/Icone';
 import { FILTROS, JanelaDesativarTurmas, JanelaRemoverTurma, comTitulo } from './comum';
@@ -80,7 +80,7 @@ export default function ListaTurmas() {
               <tr>
                 <th className="col-sel"><CaixaSelecao oculto rotulo="Selecionar todas" marcada={todos} parcial={vis.length > 0 && !todos} onChange={v => setSel(v ? [...new Set([...sel, ...lista.map(t => t.id)])] : sel.filter(i => !lista.some(t => t.id === i)))} /></th>
                 <th aria-sort={desc ? 'descending' : 'ascending'}><button type="button" className="ordenar" onClick={() => setDesc(!desc)}>Nome da turma <Icone nome="ordenar" tam={15} /></button></th>
-                <th style={{ width: 240 }}>Professor</th>
+                <th style={{ width: 240 }}>Professor(a)</th>
                 <th style={{ width: 180 }}>Modalidade</th>
                 <th style={{ width: 130 }}>Alunos</th>
                 <th style={{ width: 140 }}>Status</th>
@@ -89,14 +89,14 @@ export default function ListaTurmas() {
             </thead>
             <tbody>
               {lista.map(t => (
-                <tr key={t.id} className={sel.includes(t.id) ? 'sel' : ''}>
+                <tr key={t.id} className={`linha-clicavel ${sel.includes(t.id) ? 'sel' : ''}`} {...cliqueLinha(() => nav(`/turmas/${t.id}`))}>
                   <td className="col-sel"><CaixaSelecao oculto rotulo={`Selecionar ${t.nome}`} marcada={sel.includes(t.id)} onChange={v => setSel(v ? [...sel, t.id] : sel.filter(i => i !== t.id))} /></td>
                   <td><Link className="link-nome" to={`/turmas/${t.id}`}>{t.nome}</Link></td>
                   <td>{comTitulo(t.professor)}</td>
                   <td><EtiquetaModalidade m={t.modalidade} /></td>
                   <td>{s.alunos.filter(a => a.turmaIds.includes(t.id)).length} / {t.vagas}</td>
                   <td><EtiquetaStatus status={t.ativa ? 'Ativa' : 'Inativa'} /></td>
-                  <td><Link className="seta-linha" to={`/turmas/${t.id}`} aria-label={`Abrir ${t.nome}`}><Icone nome="avancar" tam={18} /></Link></td>
+                  <td><Link className="seta-linha" to={`/turmas/${t.id}`} aria-label={`Ver ${t.nome}`} title="Ver turma"><Icone nome="ver" tam={20} /></Link></td>
                 </tr>
               ))}
             </tbody>

@@ -46,6 +46,36 @@ export function gerarPdf(titulo: string, detalhe: string, colunas: string[], lin
   return new Blob([latin1(pdf)], { type: 'application/pdf' });
 }
 
+/** PDF de uma página com texto corrido (declaração): cabeçalho da ONG, título, parágrafos, data e assinatura. */
+export function gerarPdfDocumento(titulo: string, paragrafos: string[], data: string, assina: string, cargo: string): Blob {
+  const quebra = (t: string, max = 88) => {
+    const out: string[] = []; let l = '';
+    for (const w of t.split(' ')) { if ((l + ' ' + w).trim().length > max) { out.push(l); l = w; } else l = (l + ' ' + w).trim(); }
+    if (l) out.push(l);
+    return out;
+  };
+  let c = 'BT /F2 13 Tf 60 790 Td (Casa da Infância Estrela da Manhã) Tj ET\n60 780 m 535 780 l S\n';
+  c += `BT /F2 16 Tf 200 720 Td (${esc(titulo.toUpperCase())}) Tj ET\n`;
+  let y = 670;
+  for (const p of paragrafos) { for (const l of quebra(p)) { c += `BT /F1 11 Tf 60 ${y} Td (${esc(l)}) Tj ET\n`; y -= 18; } y -= 14; }
+  y -= 20; c += `BT /F1 11 Tf 60 ${y} Td (${esc(data)}.) Tj ET\n`;
+  y -= 90; c += `180 ${y + 14} m 415 ${y + 14} l S\nBT /F2 11 Tf 250 ${y} Td (${esc(assina)}) Tj ET\nBT /F1 9 Tf 185 ${y - 14} Td (${esc(cargo)}) Tj ET\n`;
+  const obj: string[] = [];
+  obj[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+  obj[2] = '<< /Type /Pages /Count 1 /Kids [5 0 R] >>';
+  obj[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+  obj[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+  obj[5] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>';
+  obj[6] = `<< /Length ${c.length} >>\nstream\n${c}endstream`;
+  let pdf = '%PDF-1.4\n'; const offs: number[] = [];
+  for (let i = 1; i < obj.length; i++) { offs[i] = pdf.length; pdf += `${i} 0 obj\n${obj[i]}\nendobj\n`; }
+  const xref = pdf.length;
+  pdf += `xref\n0 ${obj.length}\n0000000000 65535 f \n`;
+  for (let i = 1; i < obj.length; i++) pdf += `${String(offs[i]).padStart(10, '0')} 00000 n \n`;
+  pdf += `trailer\n<< /Size ${obj.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return new Blob([latin1(pdf)], { type: 'application/pdf' });
+}
+
 export function baixar(blob: Blob, nome: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

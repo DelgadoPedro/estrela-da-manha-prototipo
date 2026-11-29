@@ -49,6 +49,7 @@ export type Acao =
   | { t: 'marcarChamada'; turmaId: string; data: string; alunoId: string; marca: Marca | null; motivo?: string }
   | { t: 'motivoChamada'; turmaId: string; data: string; alunoId: string; motivo: string }
   | { t: 'marcarTodos'; turmaId: string; data: string; ids: string[] }
+  | { t: 'limparChamada'; turmaId: string; data: string }
   | { t: 'atalhosHome'; ids: string[] }
   | { t: 'atalhosRel'; lista: AtalhoRel[] }
   | { t: 'relatorio'; relatorio: RelatorioGerado }
@@ -112,6 +113,8 @@ export function reducer(s: Estado, a: Acao): Estado {
         for (const id of a.ids) if (!dia[id]) dia[id] = { m: 'P' };
         return { ...t, chamadas: { ...t.chamadas, [a.data]: dia } };
       });
+    case 'limparChamada':
+      return mudaTurma(s, a.turmaId, t => { const c = { ...t.chamadas }; delete c[a.data]; return { ...t, chamadas: c }; });
     case 'atalhosHome':
       return { ...s, atalhosHome: a.ids.slice(0, 3) };
     case 'atalhosRel':

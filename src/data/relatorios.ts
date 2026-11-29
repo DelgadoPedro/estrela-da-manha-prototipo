@@ -1,7 +1,7 @@
 import type { Aluno, AtalhoRel, RelatorioGerado, Turma } from './tipos';
 import { CURTO_MODALIDADE, NOME_MODALIDADE } from './tipos';
 import { frequenciaAluno } from './turmas';
-import { idade, hoje, ordemData } from '../utils/datas';
+import { dataPorExtenso, idade, hoje, ordemData } from '../utils/datas';
 import type { NomeIcone } from '../components/icones';
 
 export interface TipoRelatorio { tipo: string; nome: string; sub: string; icone: NomeIcone }
@@ -13,6 +13,7 @@ export const CATALOGO: TipoRelatorio[] = [
   { tipo: 'prefeitura', nome: 'Prefeitura', sub: 'Escolher o período', icone: 'prefeitura' },
   { tipo: 'declaracoes', nome: 'Declarações de matrícula', sub: 'Escolher um aluno', icone: 'documento' },
   { tipo: 'autorizacoes', nome: 'Autorizações de retirada', sub: 'Escolher um aluno', icone: 'autorizados' },
+  { tipo: 'saude', nome: 'Alergias e saúde da turma', sub: 'Escolher a turma', icone: 'saude' },
   { tipo: 'inativos', nome: 'Alunos inativos', sub: 'Escolher a data', icone: 'arquivar' },
   { tipo: 'oficinas', nome: 'Lista de oficinas', sub: 'Escolher semestre e ano', icone: 'turmas' },
 ];
@@ -70,7 +71,7 @@ export function gerarRelatorio(p: ParamsRelatorio, alunos: Aluno[], turmas: Turm
     case 'oficinas': {
       const lista = turmas.filter(t => p.tipo === 'turmas' || t.modalidade === 'oficinas');
       return pronto(p.tipo === 'turmas' ? 'Lista de turmas' : 'Lista de oficinas', `${p.tipo === 'turmas' ? 'Turmas' : 'Oficinas'} · ${periodo} · ${lista.length} turmas`, `${p.tipo === 'turmas' ? 'Turmas' : 'Oficinas'}_${arquivoSeguro(periodo)}`,
-        ['Turma', 'Professor', 'Modalidade', 'Alunos', 'Vagas', 'Situação'],
+        ['Turma', 'Professor(a)', 'Modalidade', 'Alunos', 'Vagas', 'Situação'],
         lista.map(t => [t.nome, t.professor, CURTO_MODALIDADE[t.modalidade], String(alunos.filter(a => a.turmaIds.includes(t.id)).length), String(t.vagas), t.ativa ? 'Ativa' : 'Inativa']));
     }
     case 'natal': {
@@ -87,6 +88,15 @@ export function gerarRelatorio(p: ParamsRelatorio, alunos: Aluno[], turmas: Turm
       linhas.push(['Total', String(turmas.filter(t => t.ativa).length), String(ativos.length)]);
       return pronto('Prestação de contas', `Prestação de contas · ${periodo}`, `Prestacao-de-Contas_${arquivoSeguro(periodo)}`, ['Modalidade', 'Turmas ativas', 'Alunos ativos'], linhas);
     }
+    case 'saude': {
+      const turma = turmas.find(t => t.id === p.turmaId) ?? turmas[0];
+      const lista = alunos.filter(a => a.turmaIds.includes(turma.id) && a.status !== 'Inativo').sort(porNome);
+      const com = lista.filter(a => a.alergia || a.condicao).length;
+      return pronto('Alergias e saúde da turma', `Alergias e saúde · ${turma.nome} · ${com} de ${lista.length} alunos com alguma informação`, `Saude_${arquivoSeguro(turma.nome)}`,
+        ['Aluno', 'Idade', 'Alergia', 'Condição de saúde', 'Contato de emergência'],
+        lista.map(a => [a.nome, String(idade(a.nascimento) ?? ''), a.alergia || 'Nenhuma informada', a.condicao || '-', a.emergencia[0] ? `${a.emergencia[0].nome} ${a.emergencia[0].telefone}` : '']),
+        'Leve uma cópia em passeios e atividades fora da sala.');
+    }
     case 'autorizacoes': {
       const lista = alunos.filter(a => a.status !== 'Inativo' && (!p.aluno || a.id === p.aluno)).sort(porNome);
       const um = p.aluno && lista[0];
@@ -97,9 +107,23 @@ export function gerarRelatorio(p: ParamsRelatorio, alunos: Aluno[], turmas: Turm
       const lista = alunos.filter(a => a.status !== 'Inativo' && (!p.aluno || a.id === p.aluno)).sort(porNome);
       const um = p.aluno && lista[0];
       const quando = periodo ? ` · ${periodo}` : '';
-      return pronto('Declaração de matrícula', um ? `Declaração de matrícula · ${lista[0].nome}${quando}` : `Declaração de matrícula · ${lista.length} alunos${quando}`,
+      const r = pronto('Declaração de matrícula', um ? `Declaração de matrícula · ${lista[0].nome}${quando}` : `Declaração de matrícula · ${lista.length} alunos${quando}`,
         um ? `Declaracao-de-Matricula_${arquivoSeguro(lista[0].nome)}_${arquivoSeguro(periodo)}` : 'Declaracoes-de-Matricula', ['Aluno', 'Modalidade', 'Turmas', 'Período', 'Emitida em'],
         lista.map(a => [a.nome, CURTO_MODALIDADE[a.modalidade], nomesTurmas(a, turmas), periodo || '-', hoje()]));
+      if (!um) return r;
+      // Think Aloud: a declaração precisa ser um documento formal, com texto, data e assinatura.
+      const a = lista[0];
+      const f = a.sexo === 'Feminino';
+      const ts = a.turmaIds.map(id => turmas.find(t => t.id === id)).filter(Boolean) as Turma[];
+      const onde = ts.length ? `, ${ts.length === 1 ? 'na turma' : 'nas turmas'} ${ts.map(t => t.nome).join(' e ')}` : '';
+      const doc = a.responsaveis[0];
+      return { ...r, documento: {
+        paragrafos: [
+          `Declaramos, para os devidos fins, que ${a.nome}, ${f ? 'nascida' : 'nascido'} em ${a.nascimento}${doc ? `, ${f ? 'filha' : 'filho'} de ${doc.nome}` : ''}, está ${f ? 'regularmente matriculada' : 'regularmente matriculado'} na Casa da Infância Estrela da Manhã, na modalidade ${NOME_MODALIDADE[a.modalidade]}${onde}, no ${periodo || 'período atual'}.`,
+          'Por ser verdade, firmamos a presente declaração.',
+        ],
+        data: dataPorExtenso(hoje()), assina: 'Mariana Souza', cargo: 'Coordenação · Casa da Infância Estrela da Manhã',
+      } };
     }
   }
 }

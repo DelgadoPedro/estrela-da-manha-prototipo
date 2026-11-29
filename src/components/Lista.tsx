@@ -63,3 +63,10 @@ export function IndicadorEtapas({ etapas, atual }: { etapas: string[]; atual: nu
     </ol>
   );
 }
+
+/** Linha de tabela que abre o item ao clicar em qualquer lugar fora da caixa de seleção (Think Aloud: a caixa era confundida com "abrir"). */
+export function cliqueLinha(abrir: () => void) {
+  return {
+    onClick: (e: { target: EventTarget }) => { if (!(e.target as HTMLElement).closest('a, button, input, label, .col-sel, .info-pend')) abrir(); },
+  };
+}

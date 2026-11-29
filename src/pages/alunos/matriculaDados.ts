@@ -1,5 +1,5 @@
 import type { Aluno, DadosForm, Modalidade } from '../../data/tipos';
-import { hoje, horaAgora, idade } from '../../utils/datas';
+import { comporEndereco, enderecoVazio, hoje, horaAgora, idade } from '../../utils/datas';
 import { pad } from '../../utils/datas';
 
 export const ETAPAS_INFANTIL = ['Criança', 'Mãe ou responsável', 'Pai', 'Moradia e família', 'Saúde', 'Busca e autorizações'];
@@ -11,12 +11,12 @@ export const PARENTESCOS = ['Mãe', 'Avó', 'Tia', 'Madrasta', 'Responsável leg
 
 export function formInicial(m: Modalidade): DadosForm {
   // Nenhuma pergunta começa respondida: a pessoa sempre escolhe (avaliação heurística, item 9).
-  const base = { modalidade: m, temIrmao: '', irmaoId: '', usarMesmos: false, dataMatricula: hoje(), responsavelMatricula: 'Mariana Souza', turma: '', autorizadosExtra: [], familiaExtra: [], imagem: '', observacoes: '' };
+  const base = { modalidade: m, temIrmao: '', irmaoId: '', irmaoNome: '', irmaoBusca: false, mesmoPai: '', end: enderecoVazio(), usarMesmos: false, dataMatricula: hoje(), responsavelMatricula: 'Mariana Souza', turma: '', autorizadosExtra: [], familiaExtra: [], imagem: '', observacoes: '' };
   if (m === 'infantil') return { ...base, nome: '', sexo: '', nascimento: '', sus: '', registro: '', cor: '',
     maeNome: '', maeParentesco: '', maeNasc: '', maeTel: '', maeRG: '', maeCPF: '', maeEC: '', maeEsc: '', maeCor: '', maeProf: '', maeLocal: '', maeHor: '', maeRenda: '', maeEmerg: false, maeBusca: false,
     paiInfo: '', paiNome: '', paiNasc: '', paiTel: '', paiRG: '', paiCPF: '', paiEC: '', paiEsc: '', paiCor: '', paiProf: '', paiLocal: '', paiHor: '', paiRenda: '', paiEmerg: false, paiBusca: false,
     endereco: '', ubs: '', deficiencia: '', deficienciaQual: '', convulsao: '', convulsaoQual: '', restricao: '', restricaoQual: '', medicamento: '', medicamentoQual: '', alergia: '', alergiaQual: '', cirurgia: '', cirurgiaQual: '', problema: '', problemaQual: '',
-    edfisica: '', fluor: '' };
+    edfisica: '', fluor: '', vacina: '' };
   return { ...base, nome: '', nascimento: '', rg: '', cpf: '', endereco: '', estuda: '', escola: '', serie: '',
     respParentesco: '', respParentescoQual: '', respNome: '', respNasc: '', respTel: '', respRecado: '', respRG: '', respCPF: '', respProf: '', respLocal: '', respHor: '', respEmerg: false, respBusca: false, respEsc: '',
     beneficios: [], beneficiosQual: '',
@@ -39,22 +39,30 @@ export function familiaAuto(d: DadosForm, irmao?: Aluno) {
   return l;
 }
 
-export function autorizadosAuto(d: DadosForm) {
-  const l: { nome: string; parentesco: string; telefone: string }[] = [];
+/** Pessoas que já estão no cadastro e podem ser marcadas como "pode buscar" na última etapa. */
+export function pessoasCadastradas(d: DadosForm) {
+  const l: { chave: string; nome: string; parentesco: string; telefone: string }[] = [];
   if (d.modalidade === 'infantil') {
-    if (d.maeNome && d.maeBusca) l.push({ nome: d.maeNome, parentesco: d.maeParentesco, telefone: d.maeTel });
-    if (d.paiInfo === 'Sim' && d.paiNome && d.paiBusca) l.push({ nome: d.paiNome, parentesco: 'Pai', telefone: d.paiTel });
-  } else if (d.respNome && d.respBusca) l.push({ nome: d.respNome, parentesco: parentescoResp(d), telefone: d.respTel });
+    if (d.maeNome) l.push({ chave: 'maeBusca', nome: d.maeNome, parentesco: d.maeParentesco || 'Mãe', telefone: d.maeTel });
+    if (d.paiInfo === 'Sim' && d.paiNome) l.push({ chave: 'paiBusca', nome: d.paiNome, parentesco: 'Pai', telefone: d.paiTel });
+  } else if (d.respNome) l.push({ chave: 'respBusca', nome: d.respNome, parentesco: parentescoResp(d), telefone: d.respTel });
+  if (d.temIrmao === 'Sim' && d.irmaoNome) l.push({ chave: 'irmaoBusca', nome: d.irmaoNome, parentesco: d.irmaoParentesco || 'Irmão', telefone: '' });
+  (d.familiaExtra ?? []).forEach((x: DadosForm, i: number) => { if (x.nome?.trim()) l.push({ chave: `familia${i}`, nome: x.nome, parentesco: x.parentesco, telefone: '' }); });
   return l;
+}
+export const podeBuscar = (d: DadosForm, chave: string) => (chave.startsWith('familia') ? !!d.familiaExtra?.[+chave.slice(7)]?.busca : !!d[chave]);
+
+export function autorizadosAuto(d: DadosForm) {
+  return pessoasCadastradas(d).filter(p => podeBuscar(d, p.chave)).map(({ nome, parentesco, telefone }) => ({ nome, parentesco, telefone }));
 }
 
 export function pendenciasDe(d: DadosForm): string[] {
-  if (d.modalidade === 'infantil') return [...(d.sus ? [] : ['Cartão SUS da criança']), ...(d.maeCPF ? [] : [d.maeParentesco === 'Mãe' ? 'CPF da mãe' : 'CPF do responsável'])];
+  if (d.modalidade === 'infantil') return [...(d.sus ? [] : ['CPF da criança']), ...(d.maeCPF ? [] : [d.maeParentesco === 'Mãe' ? 'CPF da mãe' : 'CPF do responsável']), ...(d.vacina === 'Entregue' ? [] : ['Carteira de vacinação'])];
   return [...(d.cpf ? [] : ['CPF da criança']), ...(d.respCPF ? [] : ['CPF do responsável'])];
 }
 
 const rendaNum = (s?: string) => Number((s ?? '').replace(/\./g, '').replace(',', '.').replace(/[^\d.]/g, '')) || 0;
-export const rendaFamilia = (d: DadosForm) => rendaNum(d.maeRenda) + (d.paiInfo === 'Sim' ? rendaNum(d.paiRenda) : 0);
+export const rendaFamilia = (d: DadosForm) => rendaNum(d.maeRenda) + (d.paiInfo === 'Sim' ? rendaNum(d.paiRenda) : 0) + (d.familiaExtra ?? []).reduce((t: number, x: DadosForm) => t + rendaNum(x.renda), 0);
 export const reais = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function respostaSaude(d: DadosForm, k: string) { return d[k] === 'Sim' ? d[`${k}Qual`] : ''; }
@@ -76,10 +84,10 @@ export function montarAluno(d: DadosForm, id: string, numero: number, status: 'A
   const irmaos = d.temIrmao === 'Sim' && d.irmaoId ? [d.irmaoId] : [];
   return {
     id, nome: d.nome || 'Criança sem nome', nascimento: d.nascimento, sexo: d.sexo ?? '', status, modalidade: d.modalidade, turmaIds: status === 'Ativo' && d.turma ? [d.turma] : [],
-    cpf: d.cpf ?? '', endereco: d.endereco, escola: d.estuda === 'Sim' ? `${d.escola}${d.serie ? ` · ${d.serie}` : ''}` : '', roupa: '',
+    cpf: (infantil ? d.sus : d.cpf) ?? '', endereco: d.end ? comporEndereco(d.end) : d.endereco, enderecoPartes: d.end, escola: d.estuda === 'Sim' ? `${d.escola}${d.serie ? ` · ${d.serie}` : ''}` : '', roupa: '',
     imagem: d.imagem === 'Sim' ? `Sim · assinado em ${agora}` : d.imagem === 'Não' ? 'Não' : '',
     irmaos, responsaveis: resps, autorizados: aut, emergencia: emerg, alergia: d.alergia === 'Sim' ? d.alergiaQual : '', condicao,
-    documentos: [...pend.map(p => ({ nome: p, situacao: 'Pendente' as const }))],
+    documentos: [...(infantil && d.vacina === 'Entregue' ? [{ nome: 'Carteira de vacinação', situacao: 'Entregue' as const }] : []), ...pend.map(p => ({ nome: p, situacao: 'Pendente' as const }))],
     historico: base?.historico ?? [{ data: agora, texto: status === 'Ativo' ? 'Matrícula feita.' : 'Matrícula começada.' }],
     ...(status === 'Ativo'
       ? { matricula: { numero: `${new Date().getFullYear()}-${pad(Math.floor(numero / 100))}${pad(numero % 100)}`, preenchidaEm: agora, preenchidaHora: horaAgora(), dados: d } }

@@ -6,10 +6,12 @@ import { Botao } from '../../components/Botao';
 import { Campo, CampoSelect, GrupoOpcoes } from '../../components/Campo';
 import { EtiquetaPendente } from '../../components/Etiqueta';
 import { BotoesJanela, JanelaConfirmacao } from '../../components/Janela';
-import { JanelaDesativar, juntarNomes, rotuloEtiquetaTurma, turmaPrincipal } from './comum';
-import { TIPOS_DOCUMENTO, dataValida, idadeTexto, idade, lerDocumento, mascaraCPF, mascaraData, mascaraDocumento, mascaraTelefone } from '../../utils/datas';
+import { JanelaDesativar, juntarNomes, lerOrigem, rotuloEtiquetaTurma, turmaPrincipal } from './comum';
+import { CamposEndereco } from './CamposEndereco';
+import { TIPOS_DOCUMENTO, comporEndereco, separarEndereco, dataValida, idadeTexto, idade, lerDocumento, mascaraCPF, mascaraData, mascaraDocumento, mascaraTelefone } from '../../utils/datas';
 import { NOME_MODALIDADE } from '../../data/tipos';
 import type { Aluno, Modalidade } from '../../data/tipos';
+import type { PartesEndereco } from '../../utils/datas';
 
 type Parte = 'modalidade' | 'dados' | 'saude' | 'responsaveis' | 'documentos';
 const PARTES: { id: Parte; nome: string }[] = [
@@ -50,6 +52,7 @@ export default function EditarCadastro() {
   const [parte, setParte] = useState<Parte>((params.get('parte') as Parte) || 'dados');
   const [janela, setJanela] = useState<'sair' | 'desativar' | null>(null);
   const [erros, setErros] = useState<Record<string, string>>({});
+  const [endereco, setEndereco] = useState<PartesEndereco>(() => aluno?.enderecoPartes ?? separarEndereco(aluno?.endereco));
   if (!aluno) return <Pagina><BarraCaminho voltar="/alunos" /></Pagina>;
 
   const respVisiveis = Array.from({ length: qtdResp }, (_, i) => i).filter(i => !tirados.includes(i));
@@ -63,29 +66,31 @@ export default function EditarCadastro() {
     let pend = 0;
     if (p === 'dados' && !v.cpf) pend = 1;
     if (p === 'responsaveis') pend = aluno.responsaveis.filter((r, i) => !v[`r${i}documento`] && r).length;
-    if (p === 'documentos') pend = aluno.documentos.filter((x, i) => v[`doc${i}`] === 'Pendente' && !(x.nome.startsWith('CPF') && v.cpf)).length;
+    if (p === 'documentos') pend = aluno.documentos.filter((x, i) => v[`doc${i}`] === 'Pendente' && !(x.nome === 'CPF da criança' && v.cpf)).length;
     return pend ? <EtiquetaPendente texto={`${pend} ${pend === 1 ? 'pendente' : 'pendentes'}`} /> : null;
   };
-  const sair = () => (mudou.length ? setJanela('sair') : nav(`/alunos/${aluno.id}`));
+  const ficha = () => nav(`/alunos/${aluno.id}`, { state: { de: lerOrigem(aluno.id) } });
+  const sair = () => (mudou.length ? setJanela('sair') : ficha());
+  const setEnd = (p: PartesEndereco) => { setEndereco(p); set('endereco', comporEndereco(p)); };
   const salvar = () => {
     const e: Record<string, string> = {};
     if (!v.nome?.trim()) e.nome = 'Preencha este campo.';
     if (!dataValida(v.nascimento)) e.nascimento = 'Escreva a data no formato dd/mm/aaaa.';
-    if (!v.endereco?.trim()) e.endereco = 'Preencha este campo.';
+    if (!endereco.rua.trim()) e.endereco = 'Preencha a rua.'; else if (!endereco.numero.trim()) e.endereco = 'Preencha o número (ou escreva s/n).'; else if (!endereco.bairro.trim()) e.endereco = 'Preencha o bairro.';
     setErros(e);
     if (Object.keys(e).length) { setJanela(null); setParte(parteDe(Object.keys(e)[0])); return; }
     const resp = respVisiveis.map(i => ({ nome: v[`r${i}nome`] ?? '', parentesco: v[`r${i}parentesco`] ?? '', telefone: v[`r${i}telefone`] ?? '', documento: v[`r${i}documento`] ?? '' })).filter(r => r.nome.trim());
     const turmaAntiga = principal?.id;
     const turmaIds = v.turma !== turmaAntiga ? [...aluno.turmaIds.filter(t => t !== turmaAntiga), ...(v.turma ? [v.turma] : [])] : aluno.turmaIds;
     const novo: Aluno = {
-      ...aluno, nome: v.nome, nascimento: v.nascimento, sexo: v.sexo, cpf: v.cpf, endereco: v.endereco, escola: v.escola, modalidade: v.modalidade as Modalidade,
+      ...aluno, nome: v.nome, nascimento: v.nascimento, sexo: v.sexo, cpf: v.cpf, endereco: v.endereco, enderecoPartes: endereco, escola: v.escola, modalidade: v.modalidade as Modalidade,
       alergia: v.alergia, condicao: v.condicao, responsaveis: resp, turmaIds,
-      documentos: aluno.documentos.map((x, i) => ({ ...x, situacao: (x.nome.startsWith('CPF') && v.cpf ? 'Entregue' : v[`doc${i}`]) as 'Entregue' | 'Pendente' })),
+      documentos: aluno.documentos.map((x, i) => ({ ...x, situacao: (x.nome === 'CPF da criança' && v.cpf ? 'Entregue' : v[`doc${i}`]) as 'Entregue' | 'Pendente' })),
       historico: mudou.length ? [...aluno.historico, { data: new Date().toLocaleDateString('pt-BR'), texto: `Cadastro atualizado: ${juntarNomes(nomesMudou)}.` }] : aluno.historico,
     };
     d({ t: 'salvarAluno', aluno: novo });
     aviso(`Alterações salvas · ${juntarNomes(nomesMudou)} ${nomesMudou.length > 1 ? 'atualizados' : 'atualizado'}`);
-    nav(`/alunos/${aluno.id}`);
+    ficha();
   };
   const turmasMod = s.turmas.filter(t => t.modalidade === v.modalidade);
   const idadeAj = () => {
@@ -113,7 +118,7 @@ export default function EditarCadastro() {
           <span className="espaco" />
           <div className="saida-ong">
             {aluno.status === 'Inativo'
-              ? <Botao tipo="secundario" icone="arquivar" largo onClick={() => { d({ t: 'reativarAluno', id: aluno.id }); aviso(`${aluno.nome} foi reativado`); nav(`/alunos/${aluno.id}`); }}>Reativar aluno</Botao>
+              ? <Botao tipo="secundario" icone="arquivar" largo onClick={() => { d({ t: 'reativarAluno', id: aluno.id }); aviso(`${aluno.nome} foi reativado`); ficha(); }}>Reativar aluno</Botao>
               : <Botao tipo="perigo" icone="arquivar" largo onClick={() => setJanela('desativar')}>Desativar aluno</Botao>}
           </div>
         </nav>
@@ -126,8 +131,8 @@ export default function EditarCadastro() {
                 <Campo rotulo="Data de nascimento" obrigatorio valor={v.nascimento} onChange={x => set('nascimento', x)} mascara={mascaraData} ajuda={idadeAj()} antes={antes('nascimento')} erro={erros.nascimento} />
                 <GrupoOpcoes rotulo="Sexo" valor={v.sexo} onChange={x => set('sexo', x)} opcoes={['Feminino', 'Masculino']} />
                 <Campo rotulo="CPF da criança" pendente valor={v.cpf} mascara={mascaraCPF} placeholder="000.000.000-00" onChange={x => set('cpf', x)} antes={antes('cpf')} />
-                <Campo rotulo="Endereço" obrigatorio valor={v.endereco} onChange={x => set('endereco', x)} antes={antes('endereco')} erro={erros.endereco} />
                 <Campo rotulo="Escola regular" valor={v.escola} onChange={x => set('escola', x)} antes={antes('escola')} />
+                <CamposEndereco valor={endereco} onChange={setEnd} erro={erros.endereco} antes={antes('endereco')} />
               </div>
             )}
             {/* TODO(design): as partes Modalidade e turma, Saúde, Responsáveis e Documentos não têm frame no Figma. Mesmo padrão de Dados da criança. */}
@@ -196,7 +201,7 @@ export default function EditarCadastro() {
         <JanelaConfirmacao titulo="Sair sem salvar?" texto={`${juntarNomes(nomesMudou)} ${nomesMudou.length > 1 ? 'foram alterados' : 'foi alterado'}.`} icone="alerta" fechar={() => setJanela(null)}>
           <BotoesJanela>
             <Botao tipo="secundario" largo onClick={() => setJanela(null)}>Continuar editando</Botao>
-            <Botao tipo="secundario" largo onClick={() => nav(`/alunos/${aluno.id}`)}>Sair sem salvar</Botao>
+            <Botao tipo="secundario" largo onClick={ficha}>Sair sem salvar</Botao>
             <Botao largo onClick={salvar}>Salvar e sair</Botao>
           </BotoesJanela>
         </JanelaConfirmacao>
@@ -205,7 +210,7 @@ export default function EditarCadastro() {
         <JanelaDesativar alunos={[aluno]} turmas={s.turmas} fechar={() => setJanela(null)} confirmar={(data, motivo) => {
           d({ t: 'desativarAlunos', ids: [aluno.id], data, motivo });
           aviso(`${aluno.nome} foi desativado`);
-          nav(`/alunos/${aluno.id}`);
+          ficha();
         }} />
       )}
     </Pagina>
