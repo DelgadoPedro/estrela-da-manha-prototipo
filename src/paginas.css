@@ -10,6 +10,7 @@
 
 /* Listas */
 .lista-alunos .linha-titulo { min-height: 67px; align-items: center; }
+.mais-turmas { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: var(--raio-pilula); background: var(--inativo-claro); color: var(--inativo); font-size: 13px; font-weight: 600; vertical-align: middle; }
 .lista-turmas .linha-titulo, .turmas-inicio .linha-titulo { align-items: center; }
 
 /* Ficha */

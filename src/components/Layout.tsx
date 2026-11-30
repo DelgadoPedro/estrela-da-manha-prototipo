@@ -18,6 +18,9 @@ export function BarraSuperior() {
   const atual = (p: string) => (p === '/' ? pathname === '/' : pathname.startsWith(p));
   return (
     <header className="barra nao-imprimir">
+      <a className="pular-conteudo" href="#conteudo-principal" onClick={e => { e.preventDefault(); document.getElementById('conteudo-principal')?.focus(); }}>
+        Pular para o conteúdo principal
+      </a>
       <div className="barra-in">
         <Link className="marca" to="/" aria-label="Casa da Infância Estrela da Manhã, ir para a Home">
           <Logo />
@@ -40,7 +43,7 @@ export function BarraSuperior() {
 
 export function Rodape() {
   const { restaurar } = useStore();
-  return <button type="button" className="restaurar nao-imprimir" onClick={restaurar}>Restaurar dados de exemplo</button>;
+  return <footer className="nao-imprimir"><button type="button" className="restaurar" onClick={restaurar}>Restaurar dados de exemplo</button></footer>;
 }
 
 export interface ItemCaminho { nome: string; para?: string }
@@ -68,5 +71,5 @@ export function BarraCaminho({ voltar, onVoltar, caminho, textoVoltar, children 
   );
 }
 export function Pagina({ children, fixa, className = '' }: { children: ReactNode; fixa?: boolean; className?: string }) {
-  return <main className={`pagina ${fixa ? 'pagina-fixa' : ''} ${className}`}>{children}</main>;
+  return <main id="conteudo-principal" tabIndex={-1} className={`pagina ${fixa ? 'pagina-fixa' : ''} ${className}`}>{children}</main>;
 }

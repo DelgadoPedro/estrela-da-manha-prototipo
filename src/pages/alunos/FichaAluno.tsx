@@ -98,12 +98,12 @@ export default function FichaAluno() {
         </Cartao>
       </div>
       <section className="ficha-abas">
-        <Abas rotulo="Partes da ficha" atual={aba} onChange={v => setParams(v === 'dados' ? {} : { aba: v }, { replace: true })} abas={[
+        <Abas prefixoId="ficha" rotulo="Partes da ficha" atual={aba} onChange={v => setParams(v === 'dados' ? {} : { aba: v }, { replace: true })} abas={[
           { id: 'dados', nome: 'Dados pessoais' }, { id: 'responsaveis', nome: 'Responsáveis' }, { id: 'turmas', nome: 'Turmas e frequência' },
           { id: 'documentos', nome: 'Documentos', tag: docsPendentes > 0 ? <span className="tag-aba">{docsPendentes} {docsPendentes === 1 ? 'pendente' : 'pendentes'}</span> : undefined },
           { id: 'historico', nome: 'Histórico' },
         ]} />
-        <div className="aba-conteudo" role="tabpanel">
+        <div id="ficha-painel" className="aba-conteudo" role="tabpanel" aria-labelledby={`ficha-aba-${aba}`}>
           {aba === 'dados' && (
             <>
             <div className="aba-acoes"><LinkEditar para={`${editar}?parte=dados`} rotulo="Editar dados pessoais" texto="Editar dados pessoais" /></div>

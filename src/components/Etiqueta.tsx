@@ -17,12 +17,16 @@ export function InfoPendencias({ itens, nome }: { itens: string[]; nome: string 
   }, [aberto]);
   if (!itens.length) return null;
   return (
-    <span className="info-pend" ref={caixa} onMouseEnter={() => setAberto(true)} onMouseLeave={() => setAberto(false)}>
-      <button type="button" className="info-pend-botao" aria-expanded={aberto} aria-controls={id} aria-label={`O que está pendente para ${nome}`} onClick={e => { e.stopPropagation(); setAberto(!aberto); }}>
+    <span className="info-pend" ref={caixa}
+      onMouseEnter={() => setAberto(true)}
+      onMouseLeave={() => setAberto(false)}
+      onFocus={() => setAberto(true)}
+      onBlur={e => { if (!caixa.current?.contains(e.relatedTarget as Node | null)) setAberto(false); }}>
+      <button type="button" className="info-pend-botao" aria-expanded={aberto} aria-controls={id} aria-describedby={aberto ? id : undefined} aria-label={`O que está pendente para ${nome}`} onClick={e => { e.stopPropagation(); setAberto(!aberto); }}>
         <Icone nome="info" tam={18} />
       </button>
       {aberto && (
-        <span className="info-pend-caixa" id={id} role="status">
+        <span className="info-pend-caixa" id={id} role="tooltip">
           <b>Falta para completar</b>
           <span className="info-pend-lista">{itens.map(i => <span key={i}>{i}</span>)}</span>
         </span>
@@ -31,7 +35,7 @@ export function InfoPendencias({ itens, nome }: { itens: string[]; nome: string 
   );
 }
 
-/** Botão (?) que explica uma ação ao passar o mouse ou clicar (Think Aloud, itens 45 e 48). */
+/** Botão (?) que explica uma ação ao passar o mouse, focar ou clicar (Think Aloud, itens 45 e 48; Acessibilidade, item 3). */
 export function DicaAjuda({ rotulo, titulo, texto, alinhar = 'direita', posicao = 'baixo' }: { rotulo: string; titulo?: string; texto: string; alinhar?: 'esquerda' | 'direita'; posicao?: 'baixo' | 'cima' }) {
   const [aberto, setAberto] = useState(false);
   const id = useId();
@@ -44,8 +48,12 @@ export function DicaAjuda({ rotulo, titulo, texto, alinhar = 'direita', posicao 
     return () => { document.removeEventListener('mousedown', fora); document.removeEventListener('keydown', esc); };
   }, [aberto]);
   return (
-    <span className="dica-ajuda" ref={caixa} onMouseEnter={() => setAberto(true)} onMouseLeave={() => setAberto(false)}>
-      <button type="button" className="dica-ajuda-botao" aria-expanded={aberto} aria-controls={id} aria-label={rotulo} onClick={e => { e.stopPropagation(); setAberto(!aberto); }}>
+    <span className="dica-ajuda" ref={caixa}
+      onMouseEnter={() => setAberto(true)}
+      onMouseLeave={() => setAberto(false)}
+      onFocus={() => setAberto(true)}
+      onBlur={e => { if (!caixa.current?.contains(e.relatedTarget as Node | null)) setAberto(false); }}>
+      <button type="button" className="dica-ajuda-botao" aria-expanded={aberto} aria-controls={id} aria-describedby={aberto ? id : undefined} aria-label={rotulo} onClick={e => { e.stopPropagation(); setAberto(!aberto); }}>
         <Icone nome="ajuda" tam={18} />
       </button>
       {aberto && (

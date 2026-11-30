@@ -24,11 +24,28 @@ export function Filtro({ rotulo, valor, opcoes, onChange, padrao }: { rotulo: st
     </div>
   );
 }
-export function Abas({ abas, atual, onChange, rotulo }: { abas: { id: string; nome: string; tag?: ReactNode }[]; atual: string; onChange: (id: string) => void; rotulo: string }) {
+export function Abas({ abas, atual, onChange, rotulo, prefixoId }: { abas: { id: string; nome: string; tag?: ReactNode }[]; atual: string; onChange: (id: string) => void; rotulo: string; prefixoId?: string }) {
+  const irPara = (el: HTMLElement, idx: number) => {
+    const alvo = abas[idx];
+    if (!alvo) return;
+    onChange(alvo.id);
+    const botoes = el.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    botoes?.[idx]?.focus();
+  };
   return (
     <div className="abas" role="tablist" aria-label={rotulo}>
-      {abas.map(a => (
-        <button key={a.id} type="button" role="tab" aria-selected={a.id === atual} className={a.id === atual ? 'ativa' : ''} onClick={() => onChange(a.id)}>
+      {abas.map((a, i) => (
+        <button key={a.id} id={prefixoId ? `${prefixoId}-aba-${a.id}` : undefined} type="button" role="tab"
+          aria-selected={a.id === atual} aria-controls={prefixoId ? `${prefixoId}-painel` : undefined}
+          tabIndex={a.id === atual ? 0 : -1}
+          className={a.id === atual ? 'ativa' : ''}
+          onClick={() => onChange(a.id)}
+          onKeyDown={e => {
+            if (e.key === 'ArrowRight') { e.preventDefault(); irPara(e.currentTarget, (i + 1) % abas.length); }
+            else if (e.key === 'ArrowLeft') { e.preventDefault(); irPara(e.currentTarget, (i - 1 + abas.length) % abas.length); }
+            else if (e.key === 'Home') { e.preventDefault(); irPara(e.currentTarget, 0); }
+            else if (e.key === 'End') { e.preventDefault(); irPara(e.currentTarget, abas.length - 1); }
+          }}>
           {a.nome}{a.tag}
         </button>
       ))}

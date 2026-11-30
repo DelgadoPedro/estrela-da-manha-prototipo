@@ -82,7 +82,11 @@ export function gerarRelatorio(p: ParamsRelatorio, alunos: Aluno[], turmas: Turm
       return { ...r, secoes };
     }
     case 'ativos': {
-      const lista = alunos.filter(a => a.status === 'Ativo' && (!p.modalidade || p.modalidade === 'Todos' || NOME_MODALIDADE[a.modalidade] === p.modalidade)).sort(porNome);
+      const lista = alunos.filter(a => a.status === 'Ativo' && (
+        !p.modalidade || p.modalidade === 'Todos' ||
+        NOME_MODALIDADE[a.modalidade] === p.modalidade ||
+        a.turmaIds.some(id => { const t = turmas.find(x => x.id === id); return !!t && NOME_MODALIDADE[t.modalidade] === p.modalidade; })
+      )).sort(porNome);
       return pronto('Alunos ativos', `Alunos ativos · ${p.modalidade ?? 'Todos'} · ${periodo || hoje()} · ${lista.length} alunos`, `Alunos-Ativos_${arquivoSeguro(periodo || hoje())}`,
         ['Aluno', 'Idade', 'Modalidade', 'Turmas', 'Responsável', 'Telefone'],
         lista.map(a => [a.nome, String(idade(a.nascimento) ?? ''), CURTO_MODALIDADE[a.modalidade], nomesTurmas(a, turmas), a.responsaveis[0]?.nome ?? '', a.responsaveis[0]?.telefone ?? '']));

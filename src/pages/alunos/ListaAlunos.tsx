@@ -7,7 +7,7 @@ import { CaixaSelecao } from '../../components/Campo';
 import { CampoBusca, Filtro, cliqueLinha } from '../../components/Lista';
 import { EtiquetaModalidade, EtiquetaStatus, InfoPendencias, DicaAjuda } from '../../components/Etiqueta';
 import { Icone } from '../../components/Icone';
-import { JanelaDesativar, JanelaRemover, pendenciasAluno, turmaPrincipal } from './comum';
+import { JanelaDesativar, JanelaRemover, pendenciasAluno, turmaPrincipal, turmasDoAluno } from './comum';
 import { hoje } from '../../utils/datas';
 import { CURTO_MODALIDADE } from '../../data/tipos';
 import type { Aluno } from '../../data/tipos';
@@ -29,18 +29,38 @@ export default function ListaAlunos() {
   const procurar = params.get('procurar');
   useEffect(() => { if (procurar) ref.current?.focus(); }, [procurar]);
 
-  const linhaTurma = (a: Aluno) => turmaPrincipal(a, s.turmas)?.curto ?? 'Sem turma';
-  const nomesTurma = useMemo(() => ['Todas', ...new Set(s.alunos.map(linhaTurma))].sort((a, b) => (a === 'Todas' ? -1 : b === 'Todas' ? 1 : a.localeCompare(b, 'pt-BR'))), [s.alunos, s.turmas]);
+  const turmasDe = (a: Aluno) => turmasDoAluno(a, s.turmas);
+  const nomesTurma = useMemo(() => {
+    const set = new Set<string>();
+    for (const a of s.alunos) {
+      const ts = turmasDoAluno(a, s.turmas);
+      if (!ts.length) set.add('Sem turma');
+      else for (const t of ts) set.add(t.curto);
+    }
+    return ['Todas', ...[...set].sort((a, b) => a.localeCompare(b, 'pt-BR'))];
+  }, [s.alunos, s.turmas]);
   const norm = (t: string) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const lista = useMemo(() => {
-    const l = s.alunos.filter(a =>
-      norm(a.nome).includes(norm(busca.trim())) &&
-      (modalidade === 'Todas' || CURTO_MODALIDADE[a.modalidade] === modalidade) &&
-      (turma === 'Todas' || linhaTurma(a) === turma) &&
-      (status === 'Todos' || a.status === status));
+    const l = s.alunos.filter(a => {
+      const ts = turmasDe(a);
+      const okNome = norm(a.nome).includes(norm(busca.trim()));
+      const okMod = modalidade === 'Todas' || CURTO_MODALIDADE[a.modalidade] === modalidade || ts.some(t => CURTO_MODALIDADE[t.modalidade] === modalidade);
+      const okTurma = turma === 'Todas' || (turma === 'Sem turma' ? ts.length === 0 : ts.some(t => t.curto === turma));
+      const okStatus = status === 'Todos' || a.status === status;
+      return okNome && okMod && okTurma && okStatus;
+    });
     l.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR') * (desc ? -1 : 1));
     return l;
-  }, [s.alunos, busca, modalidade, turma, status, desc]);
+  }, [s.alunos, s.turmas, busca, modalidade, turma, status, desc]);
+  const exibicaoLinha = (a: Aluno) => {
+    const ts = turmasDe(a);
+    const escolhida = (turma !== 'Todas' ? ts.find(t => t.curto === turma) : undefined)
+      ?? (modalidade !== 'Todas' ? ts.find(t => CURTO_MODALIDADE[t.modalidade] === modalidade) : undefined)
+      ?? turmaPrincipal(a, s.turmas);
+    const modExibida = escolhida?.modalidade ?? a.modalidade;
+    const extras = ts.length > 1 ? ts.length - 1 : 0;
+    return { modExibida, turmaTexto: escolhida?.curto ?? 'Sem turma', extras, todasTexto: ts.map(t => t.nome).join(', ') };
+  };
 
   const ativos = s.alunos.filter(a => a.status === 'Ativo').length;
   const q = busca.trim();
@@ -109,16 +129,19 @@ export default function ListaAlunos() {
               </tr>
             </thead>
             <tbody>
-              {lista.map(a => (
+              {lista.map(a => {
+                const ex = exibicaoLinha(a);
+                return (
                 <tr key={a.id} className={`linha-clicavel ${sel.includes(a.id) ? 'sel' : ''}`} {...cliqueLinha(() => nav(destino(a)))}>
                   <td className="col-sel"><CaixaSelecao oculto rotulo={`Selecionar ${a.nome}`} marcada={sel.includes(a.id)} onChange={v => setSel(v ? [...sel, a.id] : sel.filter(i => i !== a.id))} /></td>
                   <td><Link className="link-nome" to={destino(a)}>{a.nome}</Link></td>
-                  <td><EtiquetaModalidade m={a.modalidade} /></td>
-                  <td>{linhaTurma(a)}</td>
+                  <td><EtiquetaModalidade m={ex.modExibida} /></td>
+                  <td title={ex.extras ? ex.todasTexto : undefined}>{ex.turmaTexto}{ex.extras > 0 && <span className="mais-turmas">+{ex.extras}</span>}</td>
                   <td><span className="status-com-info"><EtiquetaStatus status={a.status} />{a.status === 'Pendente' && <InfoPendencias nome={a.nome} itens={pendenciasAluno(a)} />}</span></td>
                   <td><Link className="seta-linha" to={destino(a)} aria-label={`Ver ficha de ${a.nome}`} title="Mais informações"><Icone nome="ver" tam={20} /></Link></td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
