@@ -27,10 +27,12 @@ export function JanelaConfirmacao({ titulo, texto, icone, perigo, fechar, childr
       if (e.key === 'Escape') { e.stopPropagation(); fecharRef.current(); return; }
       if (e.key !== 'Tab') return;
       const itens = [...el.querySelectorAll<HTMLElement>(FOCAVEIS)];
-      if (!itens.length) return;
+      if (!itens.length) { e.preventDefault(); return; }
       const pri = itens[0], ult = itens[itens.length - 1];
-      if (e.shiftKey && document.activeElement === pri) { e.preventDefault(); ult.focus(); }
-      else if (!e.shiftKey && document.activeElement === ult) { e.preventDefault(); pri.focus(); }
+      const ativo = document.activeElement;
+      if (!el.contains(ativo)) { e.preventDefault(); (e.shiftKey ? ult : pri).focus(); }
+      else if (e.shiftKey && ativo === pri) { e.preventDefault(); ult.focus(); }
+      else if (!e.shiftKey && ativo === ult) { e.preventDefault(); pri.focus(); }
     };
     document.addEventListener('keydown', tecla);
     return () => {

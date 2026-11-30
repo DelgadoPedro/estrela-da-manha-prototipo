@@ -157,7 +157,7 @@ function AbaAlunos({ t, alunos, tirar, saude }: { t: Turma; alunos: Aluno[]; tir
                 <td><Link className="link-sublinhado" to={`/alunos/${a.id}`} state={{ de: `/turmas/${t.id}?aba=alunos` }}>{a.nome}</Link></td>
                 <td className="saude-linha">{a.alergia || a.condicao ? <span className="alerta-saude"><Icone nome="saude" tam={16} />{[a.alergia, a.condicao].filter(Boolean).join(' · ')}</span> : <span className="sem-saude">Nenhuma informada</span>}</td>
                 <td className="freq"><SeloFreq f={frequenciaAluno(t, a.id)} /></td>
-                <td><Botao tipo="secundario" onClick={() => tirar(a)} rotulo={`Tirar ${a.nome} da turma`}>Tirar da turma</Botao></td>
+                <td><Botao tipo="secundario" onClick={() => tirar(a)} rotulo={`Tirar da turma: ${a.nome}`}>Tirar da turma</Botao></td>
               </tr>
             ))}
           </tbody>
@@ -360,8 +360,8 @@ export default function PaginaTurma() {
         <Botao icone="adicionar" onClick={() => setJanela('adicionar')}>Adicionar aluno</Botao>
       </section>
       <section className="turma-abas">
-        <Abas rotulo="Partes da turma" atual={aba} abas={ABAS} onChange={v => setParams({ aba: v }, { replace: true })} />
-        <div className="aba-conteudo" role="tabpanel">
+        <Abas prefixoId="turma" rotulo="Partes da turma" atual={aba} abas={ABAS} onChange={v => setParams({ aba: v }, { replace: true })} />
+        <div id="turma-painel" className="aba-conteudo" role="tabpanel" aria-labelledby={`turma-aba-${aba}`}>
           {aba === 'chamada' && <AbaChamada t={t} alunos={alunos} data={dataEsc} setData={setDataEsc} inicial={snapshotRef.current?.chamadas[dataEsc]} />}
           {aba === 'alunos' && <AbaAlunos t={t} alunos={alunos} tirar={setTirar} saude={() => setJanela('saude')} />}
           {aba === 'frequencia' && <AbaFrequencia t={t} alunos={alunos} abrirDia={abrirDia} lista={() => setJanela('frequencia')} />}
