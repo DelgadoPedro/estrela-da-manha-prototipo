@@ -6,7 +6,7 @@ import { Botao } from '../../components/Botao';
 import { CaixaAviso } from '../../components/Lista';
 import { Icone } from '../../components/Icone';
 import { paginasRelatorio } from '../../data/relatorios';
-import { baixar, gerarCsv, gerarPdf, gerarPdfDocumento } from '../../utils/pdf';
+import { baixar, gerarCsv, gerarCsvSecoes, gerarPdf, gerarPdfDocumento, gerarPdfSecoes } from '../../utils/pdf';
 import { JanelaConfirmacao, BotoesJanela } from '../../components/Janela';
 import { TabelaImpressao } from './comum';
 
@@ -19,7 +19,12 @@ export default function RelatorioPronto() {
   if (!r) return null;
   const n = r.documento ? 1 : paginasRelatorio(r);
   const baixarAgora = () => {
-    baixar(r.documento ? gerarPdfDocumento(r.titulo, r.documento.paragrafos, r.documento.data, r.documento.assina, r.documento.cargo) : r.formato === 'PDF' ? gerarPdf(r.titulo, r.detalhe, r.colunas, r.linhas) : gerarCsv(r.colunas, r.linhas), r.arquivo);
+    const blob = r.documento
+      ? gerarPdfDocumento(r.titulo, r.documento.paragrafos, r.documento.data, r.documento.assina, r.documento.cargo)
+      : r.secoes?.length
+        ? (r.formato === 'PDF' ? gerarPdfSecoes(r.titulo, r.detalhe, r.secoes) : gerarCsvSecoes(r.secoes))
+        : (r.formato === 'PDF' ? gerarPdf(r.titulo, r.detalhe, r.colunas, r.linhas) : gerarCsv(r.colunas, r.linhas));
+    baixar(blob, r.arquivo);
     aviso('Relatório baixado');
   };
   return (

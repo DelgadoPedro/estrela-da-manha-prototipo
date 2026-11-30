@@ -8,7 +8,7 @@ import { Abas } from '../../components/Lista';
 import { EtiquetaModalidade, EtiquetaPendente, EtiquetaStatus, InfoPendencias } from '../../components/Etiqueta';
 import { Icone } from '../../components/Icone';
 import { FotoPadrao } from '../../components/Ilustracao';
-import { JanelaAdicionarTurma, guardarOrigem, linhaIrmao, pendenciasAluno, rotuloEtiquetaTurma, turmasDoAluno } from './comum';
+import { JanelaAdicionarTurma, JanelaEditarSaida, guardarOrigem, linhaIrmao, pendenciasAluno, rotuloEtiquetaTurma, turmasDoAluno } from './comum';
 import { JanelaGerar, useGerar } from '../relatorios/comum';
 import { comTitulo } from '../turmas/comum';
 import { frequenciaAluno } from '../../data/turmas';
@@ -35,7 +35,7 @@ export default function FichaAluno() {
   const aluno = s.alunos.find(a => a.id === id);
   const aba = params.get('aba') ?? 'dados';
   const [imprimindo, setImprimindo] = useState(false);
-  const [janela, setJanela] = useState<'declaracao' | 'turma' | null>(null);
+  const [janela, setJanela] = useState<'declaracao' | 'turma' | 'saida' | null>(null);
   const gerar = useGerar();
   const loc = useLocation();
   // Think Aloud: o Voltar levava sempre para Alunos, mesmo quando a pessoa tinha vindo de uma turma.
@@ -61,7 +61,14 @@ export default function FichaAluno() {
       <BarraCaminho voltar={origem}>
         {inativo && <Botao tipo="secundario" onClick={() => { d({ t: 'reativarAluno', id: aluno.id }); aviso(`${aluno.nome} foi reativado`); }}>Reativar aluno</Botao>}
       </BarraCaminho>
-      {inativo && <div className="faixa-inativo"><Icone nome="arquivar" />Aluno desativado em {aluno.desativacao?.data}. Motivo: {aluno.desativacao?.motivo.toLowerCase()}.</div>}
+      {inativo && (
+        <div className="faixa-inativo">
+          <Icone nome="arquivar" />
+          <span>Aluno desativado em {aluno.desativacao?.data}. Motivo: {aluno.desativacao?.motivo.toLowerCase()}.</span>
+          <span className="espaco" />
+          <button type="button" className="link-editar" onClick={() => setJanela('saida')}><Icone nome="editar" tam={16} />Editar saída</button>
+        </div>
+      )}
       <section className="ficha-topo">
         <FotoPadrao />
         <div className="ficha-id">
@@ -160,6 +167,7 @@ export default function FichaAluno() {
       </section>
       {janela === 'declaracao' && <JanelaGerar tipo="declaracoes" alunoInicial={aluno.id} de={`/alunos/${aluno.id}`} fechar={() => setJanela(null)} gerar={p => { gerar(p); nav('/relatorios/pronto'); }} />}
       {janela === 'turma' && <JanelaAdicionarTurma aluno={aluno} fechar={() => setJanela(null)} />}
+      {janela === 'saida' && <JanelaEditarSaida aluno={aluno} fechar={() => setJanela(null)} salvar={(data, motivo) => { d({ t: 'editarDesativacao', id: aluno.id, data, motivo }); aviso('Dados da saída atualizados'); setJanela(null); }} />}
       {imprimindo && aluno.modalidade === 'infantil' && <div className="area-impressao"><FichaEdInfantil aluno={aluno} /></div>}
     </Pagina>
   );

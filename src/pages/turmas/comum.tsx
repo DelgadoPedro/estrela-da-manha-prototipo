@@ -26,10 +26,13 @@ export function horariosTexto(t: Turma) {
 
 const MOTIVOS = ['Turma encerrada', 'Sem professor', 'Poucos alunos', 'Outro'];
 
-function CamposMotivo({ dia, setDia, motivo, setMotivo, outro, setOutro, rotuloDia }: { dia: string; setDia: (v: string) => void; motivo: string; setMotivo: (v: string) => void; outro: string; setOutro: (v: string) => void; rotuloDia: string }) {
+function CamposMotivo({ dia, setDia, motivo, setMotivo, outro, setOutro, rotuloDia, atalhoHoje }: { dia: string; setDia: (v: string) => void; motivo: string; setMotivo: (v: string) => void; outro: string; setOutro: (v: string) => void; rotuloDia: string; atalhoHoje?: boolean }) {
   return (
     <div className="pilha">
-      <div className="campo-dia"><Campo rotulo={rotuloDia} obrigatorio valor={dia} onChange={setDia} mascara={mascaraData} placeholder="dd/mm/aaaa" /></div>
+      <div className="campo-dia">
+        <Campo rotulo={rotuloDia} obrigatorio valor={dia} onChange={setDia} mascara={mascaraData} placeholder="dd/mm/aaaa"
+          ajuda={atalhoHoje ? <button type="button" className="link-texto" onClick={() => setDia(hoje())}>Usar data de hoje ({hoje()})</button> : undefined} />
+      </div>
       <GrupoOpcoes rotulo="Motivo" obrigatorio valor={motivo} onChange={setMotivo} opcoes={MOTIVOS} />
       {motivo === 'Outro' && <Campo rotulo="Escreva o motivo" obrigatorio valor={outro} onChange={setOutro} />}
     </div>
@@ -39,13 +42,13 @@ const prontoMotivo = (dia: string, motivo: string, outro: string) => dataValida(
 export const textoMotivo = (motivo: string, outro: string) => (motivo === 'Outro' ? outro : motivo);
 
 export function JanelaDesativarTurmas({ turmas, fechar, confirmar }: { turmas: Turma[]; fechar: () => void; confirmar: (data: string, motivo: string) => void }) {
-  const [dia, setDia] = useState(hoje());
+  const [dia, setDia] = useState('');
   const [motivo, setMotivo] = useState('');
   const [outro, setOutro] = useState('');
   const um = turmas.length === 1;
   return (
     <JanelaConfirmacao titulo={um ? `Desativar ${turmas[0].nome}?` : `Desativar ${turmas.length} turmas?`} texto={`Use quando ${um ? 'a turma acaba ou para' : 'as turmas acabam ou param'}. ${um ? 'A chamada e o histórico continuam guardados' : 'As chamadas e o histórico continuam guardados'}, e dá para reativar depois.`} icone="arquivar" perigo fechar={fechar} largura={720}>
-      <CamposMotivo dia={dia} setDia={setDia} motivo={motivo} setMotivo={setMotivo} outro={outro} setOutro={setOutro} rotuloDia="Dia da desativação" />
+      <CamposMotivo dia={dia} setDia={setDia} motivo={motivo} setMotivo={setMotivo} outro={outro} setOutro={setOutro} rotuloDia="Dia da desativação" atalhoHoje />
       <BotoesJanela>
         <Botao tipo="secundario" largo icone="voltar" onClick={fechar}>Voltar</Botao>
         <Botao tipo="perigo-cheio" largo disabled={!prontoMotivo(dia, motivo, outro)} onClick={() => confirmar(dia, textoMotivo(motivo, outro))}>{um ? 'Desativar turma' : 'Desativar turmas'}</Botao>
@@ -53,6 +56,8 @@ export function JanelaDesativarTurmas({ turmas, fechar, confirmar }: { turmas: T
     </JanelaConfirmacao>
   );
 }
+
+const normNomeTurma = (s: string) => s.trim().toLocaleLowerCase('pt-BR');
 
 export function JanelaRemoverTurma({ turma, fechar, desativar, apagar }: { turma: Turma; fechar: () => void; desativar: (d: string, m: string) => void; apagar: () => void }) {
   const [dia, setDia] = useState(hoje());
@@ -62,13 +67,16 @@ export function JanelaRemoverTurma({ turma, fechar, desativar, apagar }: { turma
   const [nome, setNome] = useState('');
   const pronto = prontoMotivo(dia, motivo, outro);
   if (fase === 'nome') {
-    const igual = nome.trim() === turma.nome;
+    // Think Aloud (item 47): mantém a trava do nome completo com placeholder no estilo GitHub, comparação sem maiúsculas/minúsculas e aviso claro quando divergir.
+    const igual = normNomeTurma(nome) === normNomeTurma(turma.nome);
+    const diferente = nome.trim().length > 0 && !igual;
     return (
       <JanelaConfirmacao key="nome" titulo={`Apagar ${turma.nome}?`} texto="Essa operação é irreversível. Tem certeza que deseja excluir essa turma?" icone="lixeira" perigo fechar={fechar} largura={720}>
         <div className="confirmar-nome">
-          <p>Para continuar a operação escreva:</p>
+          <p>Para continuar a operação escreva o nome completo da turma:</p>
           <strong>{turma.nome}</strong>
-          <Campo rotulo="Nome da turma" obrigatorio valor={nome} onChange={setNome} placeholder="Escreva o nome aqui" autoFocus />
+          <Campo rotulo="Nome da turma" obrigatorio valor={nome} onChange={setNome} placeholder={turma.nome}
+            erro={diferente ? `O nome não confere. Escreva "${turma.nome}".` : undefined} autoFocus />
           {igual && <p className="nome-ok"><Icone nome="feito" tam={16} />Nome conferido</p>}
         </div>
         <BotoesJanela>

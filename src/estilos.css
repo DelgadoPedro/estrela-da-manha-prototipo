@@ -76,7 +76,7 @@ a { color: var(--verde); }
 .etiqueta-contraturno { background: var(--contraturno-claro); color: var(--contraturno); }
 .etiqueta-oficinas { background: var(--oficinas-claro); color: var(--oficinas); }
 .etiqueta-ativo { background: var(--sucesso-claro); color: var(--sucesso); }
-.etiqueta-inativo { background: var(--borda); color: var(--texto-suave); }
+.etiqueta-inativo { background: var(--inativo-claro); color: var(--inativo); }
 .etiqueta-pendente { background: var(--alerta-claro); color: var(--alerta); }
 .selo-alterado { background: var(--verde-claro); color: var(--verde-escuro); font-size: 14px; line-height: 16px; font-weight: 600; padding: 2px 8px; border-radius: var(--raio-sm); }
 

@@ -60,9 +60,12 @@ export interface Turma {
 }
 
 export interface AtalhoRel { id: string; nome: string; tipo: string }
+export interface SecaoRelatorio { subtitulo: string; colunas: string[]; linhas: string[][] }
 export interface RelatorioGerado {
   tipo: string; titulo: string; detalhe: string; arquivo: string; formato: 'PDF' | 'Excel';
   colunas: string[]; linhas: string[][]; aviso?: string; de: string;
+  /** Quando o relatório traz várias tabelas empilhadas (ex.: frequência completa por mês). */
+  secoes?: SecaoRelatorio[];
   /** Quando o relatório é um documento de texto (declaração), e não uma tabela. */
   documento?: { paragrafos: string[]; data: string; assina: string; cargo: string };
 }

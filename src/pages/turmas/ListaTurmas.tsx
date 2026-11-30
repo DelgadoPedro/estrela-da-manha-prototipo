@@ -5,7 +5,7 @@ import { BarraCaminho, Pagina } from '../../components/Layout';
 import { Botao } from '../../components/Botao';
 import { CaixaSelecao } from '../../components/Campo';
 import { CampoBusca, Filtro, cliqueLinha } from '../../components/Lista';
-import { EtiquetaModalidade, EtiquetaStatus } from '../../components/Etiqueta';
+import { DicaAjuda, EtiquetaModalidade, EtiquetaStatus } from '../../components/Etiqueta';
 import { Icone } from '../../components/Icone';
 import { FILTROS, JanelaDesativarTurmas, JanelaRemoverTurma, comTitulo } from './comum';
 
@@ -68,8 +68,16 @@ export default function ListaTurmas() {
           <strong>{plural(sel.length, 'turma selecionada', 'turmas selecionadas')}</strong>
           {sel.length > 1 && <span className="faixa-dica">Para remover, marque uma turma só.</span>}
           <span className="espaco" />
-          {alvoAtivas.length > 0 && <Botao tipo="secundario" icone="arquivar" onClick={() => setJanela('desativar')}>Desativar</Botao>}
-          <Botao tipo="perigo" className="remover-faixa" icone="lixeira" disabled={sel.length > 1} onClick={() => setJanela('remover')}>Remover</Botao>
+          {alvoAtivas.length > 0 && (
+            <span className="botao-com-dica">
+              <Botao tipo="secundario" icone="arquivar" onClick={() => setJanela('desativar')}>Desativar</Botao>
+              <DicaAjuda rotulo="O que faz Desativar" titulo="Desativar" texto="Encerra ou pausa a turma mantendo as chamadas e o histórico guardados. É possível reativar depois." />
+            </span>
+          )}
+          <span className="botao-com-dica">
+            <Botao tipo="perigo" className="remover-faixa" icone="lixeira" disabled={sel.length > 1} onClick={() => setJanela('remover')}>Remover</Botao>
+            <DicaAjuda rotulo="O que faz Remover" titulo="Remover" texto="Apaga a turma e as chamadas para sempre. Use para turmas criadas por engano." />
+          </span>
           <Botao tipo="discreto" onClick={() => setSel([])}>Cancelar seleção</Botao>
         </div>
       )}

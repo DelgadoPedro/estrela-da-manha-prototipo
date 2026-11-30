@@ -5,7 +5,7 @@ import { BarraCaminho, Pagina } from '../../components/Layout';
 import { Botao } from '../../components/Botao';
 import { CaixaSelecao } from '../../components/Campo';
 import { CampoBusca, Filtro, cliqueLinha } from '../../components/Lista';
-import { EtiquetaModalidade, EtiquetaStatus, InfoPendencias } from '../../components/Etiqueta';
+import { EtiquetaModalidade, EtiquetaStatus, InfoPendencias, DicaAjuda } from '../../components/Etiqueta';
 import { Icone } from '../../components/Icone';
 import { JanelaDesativar, JanelaRemover, pendenciasAluno, turmaPrincipal } from './comum';
 import { hoje } from '../../utils/datas';
@@ -84,8 +84,14 @@ export default function ListaAlunos() {
         <div className="faixa-selecao" role="region" aria-label="Ações dos selecionados">
           <strong>{plural(sel.length, 'aluno selecionado', 'alunos selecionados')}</strong>
           <span className="espaco" />
-          <Botao tipo="secundario" icone="arquivar" onClick={() => setJanela('desativar')}>Desativar</Botao>
-          <Botao tipo="perigo" icone="lixeira" onClick={() => setJanela('remover')}>Remover</Botao>
+          <span className="botao-com-dica">
+            <Botao tipo="secundario" icone="arquivar" onClick={() => setJanela('desativar')}>Desativar</Botao>
+            <DicaAjuda rotulo="O que faz Desativar" titulo="Desativar" texto="Registra a saída do aluno da ONG mantendo a ficha e o histórico guardados. É possível reativar depois." />
+          </span>
+          <span className="botao-com-dica">
+            <Botao tipo="perigo" icone="lixeira" onClick={() => setJanela('remover')}>Remover</Botao>
+            <DicaAjuda rotulo="O que faz Remover" titulo="Remover" texto="Apaga a ficha e o histórico do aluno para sempre. Use para cadastros feitos por engano." />
+          </span>
           <Botao tipo="discreto" onClick={() => setSel([])}>Cancelar seleção</Botao>
         </div>
       )}

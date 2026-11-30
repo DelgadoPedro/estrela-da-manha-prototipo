@@ -47,6 +47,18 @@ export const siglaDia = (s: string) => nomeDia(s).slice(0, 3);
 export const ordemData = (s: string) => lerData(s)?.getTime() ?? 0;
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 export const mesNome = (i: number) => MESES[i];
+/** Interpreta "novembro de 2026" -> { mes: 10, ano: 2026 } (mês 0-indexed). */
+export function interpretarMesAno(periodo?: string): { mes: number; ano: number } | null {
+  const m = /^([a-zç]+)\s+de\s+(\d{4})$/i.exec((periodo ?? '').trim());
+  if (!m) return null;
+  const idx = MESES.findIndex(x => x === m[1].toLowerCase());
+  return idx >= 0 ? { mes: idx, ano: +m[2] } : null;
+}
+/** Interpreta "1º semestre de 2026" ou "2º semestre de 2026". */
+export function interpretarSemestreAno(periodo?: string): { semestre: 1 | 2; ano: number } | null {
+  const m = /^([12])º\s+semestre\s+de\s+(\d{4})$/i.exec((periodo ?? '').trim());
+  return m ? { semestre: (+m[1] as 1 | 2), ano: +m[2] } : null;
+}
 /** Os últimos `n` meses, do atual para trás ("novembro de 2026", "outubro de 2026"…). */
 export function ultimosMeses(n = 12) {
   const h = new Date();

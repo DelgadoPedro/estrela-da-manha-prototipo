@@ -36,6 +36,7 @@ function inicial(): Estado {
 export type Acao =
   | { t: 'salvarAluno'; aluno: Aluno; turmasAntes?: string[] }
   | { t: 'desativarAlunos'; ids: string[]; data: string; motivo: string }
+  | { t: 'editarDesativacao'; id: string; data: string; motivo: string }
   | { t: 'reativarAluno'; id: string }
   | { t: 'removerAlunos'; ids: string[] }
   | { t: 'concluirMatricula'; aluno: Aluno; irmaoId?: string }
@@ -50,6 +51,7 @@ export type Acao =
   | { t: 'motivoChamada'; turmaId: string; data: string; alunoId: string; motivo: string }
   | { t: 'marcarTodos'; turmaId: string; data: string; ids: string[] }
   | { t: 'limparChamada'; turmaId: string; data: string }
+  | { t: 'restaurarChamada'; turmaId: string; data: string; dia?: Record<string, { m: Marca; motivo?: string }> }
   | { t: 'atalhosHome'; ids: string[] }
   | { t: 'atalhosRel'; lista: AtalhoRel[] }
   | { t: 'relatorio'; relatorio: RelatorioGerado }
@@ -66,7 +68,9 @@ export function reducer(s: Estado, a: Acao): Estado {
       return { ...s, alunos: existe ? s.alunos.map(x => (x.id === a.aluno.id ? a.aluno : x)) : [...s.alunos, a.aluno] };
     }
     case 'desativarAlunos':
-      return { ...s, alunos: s.alunos.map(x => (a.ids.includes(x.id) ? comHistorico({ ...x, status: 'Inativo', desativacao: { data: a.data, motivo: a.motivo } }, `Aluno desativado. Motivo: ${a.motivo}.`) : x)) };
+      return { ...s, alunos: s.alunos.map(x => (a.ids.includes(x.id) ? comHistorico({ ...x, status: 'Inativo', desativacao: { data: a.data, motivo: a.motivo } }, `Aluno desativado em ${a.data}. Motivo: ${a.motivo}.`) : x)) };
+    case 'editarDesativacao':
+      return mudaAluno(s, a.id, x => comHistorico({ ...x, desativacao: { data: a.data, motivo: a.motivo } }, `Dados da saída atualizados: ${a.data} (${a.motivo}).`));
     case 'reativarAluno':
       return mudaAluno(s, a.id, x => comHistorico({ ...x, status: 'Ativo', desativacao: undefined }, 'Aluno reativado.'));
     case 'removerAlunos':
@@ -115,6 +119,13 @@ export function reducer(s: Estado, a: Acao): Estado {
       });
     case 'limparChamada':
       return mudaTurma(s, a.turmaId, t => { const c = { ...t.chamadas }; delete c[a.data]; return { ...t, chamadas: c }; });
+    case 'restaurarChamada':
+      return mudaTurma(s, a.turmaId, t => {
+        const c = { ...t.chamadas };
+        if (a.dia && Object.keys(a.dia).length > 0) c[a.data] = a.dia;
+        else delete c[a.data];
+        return { ...t, chamadas: c };
+      });
     case 'atalhosHome':
       return { ...s, atalhosHome: a.ids.slice(0, 3) };
     case 'atalhosRel':

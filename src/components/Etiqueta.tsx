@@ -31,6 +31,33 @@ export function InfoPendencias({ itens, nome }: { itens: string[]; nome: string 
   );
 }
 
+/** Botão (?) que explica uma ação ao passar o mouse ou clicar (Think Aloud, itens 45 e 48). */
+export function DicaAjuda({ rotulo, titulo, texto, alinhar = 'direita', posicao = 'baixo' }: { rotulo: string; titulo?: string; texto: string; alinhar?: 'esquerda' | 'direita'; posicao?: 'baixo' | 'cima' }) {
+  const [aberto, setAberto] = useState(false);
+  const id = useId();
+  const caixa = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e: MouseEvent) => { if (!caixa.current?.contains(e.target as Node)) setAberto(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAberto(false); };
+    document.addEventListener('mousedown', fora); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', fora); document.removeEventListener('keydown', esc); };
+  }, [aberto]);
+  return (
+    <span className="dica-ajuda" ref={caixa} onMouseEnter={() => setAberto(true)} onMouseLeave={() => setAberto(false)}>
+      <button type="button" className="dica-ajuda-botao" aria-expanded={aberto} aria-controls={id} aria-label={rotulo} onClick={e => { e.stopPropagation(); setAberto(!aberto); }}>
+        <Icone nome="ajuda" tam={18} />
+      </button>
+      {aberto && (
+        <span className={`dica-ajuda-caixa ${alinhar} ${posicao}`} id={id} role="tooltip">
+          {titulo && <b>{titulo}</b>}
+          <span>{texto}</span>
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function EtiquetaModalidade({ m, texto }: { m: Modalidade; texto?: string }) {
   return <span className={`etiqueta etiqueta-${m}`}><i />{texto ?? CURTO_MODALIDADE[m]}</span>;
 }

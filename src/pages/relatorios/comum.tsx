@@ -5,7 +5,8 @@ import { Campo, CampoSelect, GrupoOpcoes } from '../../components/Campo';
 import { CATALOGO, gerarRelatorio, tipoDe } from '../../data/relatorios';
 import type { ParamsRelatorio } from '../../data/relatorios';
 import { useStore } from '../../store/store';
-import { hoje, mascaraData, ultimosMeses } from '../../utils/datas';
+import { anosDaTurma, mesesDaTurmaNoAno } from '../../data/turmas';
+import { hoje, mascaraData, mesNome, ultimosMeses } from '../../utils/datas';
 import type { RelatorioGerado } from '../../data/tipos';
 import { Logo } from '../../components/Ilustracao';
 
@@ -18,6 +19,23 @@ export function TabelaImpressao({ r }: { r: RelatorioGerado }) {
         {r.documento.paragrafos.map((p, i) => <p key={i}>{p}</p>)}
         <p className="declaracao-data">{r.documento.data}.</p>
         <div className="declaracao-assinatura"><span /><b>{r.documento.assina}</b><small>{r.documento.cargo}</small></div>
+      </div>
+    );
+  }
+  if (r.secoes?.length) {
+    return (
+      <div className="relatorio-impresso">
+        <h1>{r.titulo}</h1>
+        <p>{r.detalhe}</p>
+        {r.secoes.map(sec => (
+          <section key={sec.subtitulo} className={`relatorio-secao ${sec.linhas.length <= 24 ? 'manter-junto' : ''}`}>
+            <h2>{sec.subtitulo}</h2>
+            <table>
+              <thead><tr>{sec.colunas.map(c => <th key={c}>{c}</th>)}</tr></thead>
+              <tbody>{sec.linhas.map((l, i) => <tr key={i}>{l.map((v, j) => <td key={j}>{v}</td>)}</tr>)}</tbody>
+            </table>
+          </section>
+        ))}
       </div>
     );
   }
@@ -42,6 +60,17 @@ export function JanelaGerar({ tipo, fechar, gerar, turmaInicial, alunoInicial, d
   const turmas = s.turmas.filter(t => t.ativa);
   const alunosAtivos = s.alunos.filter(a => a.status !== 'Inativo').sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
   const [turmaId, setTurmaId] = useState(turmaInicial ?? turmas.find(t => t.id === 'teatro')?.id ?? turmas[0]?.id ?? '');
+  const turmaSel = turmas.find(t => t.id === turmaId) ?? turmas[0];
+  const anosFreq = turmaSel ? anosDaTurma(turmaSel).map(String) : [String(ano)];
+  const opcoesAnoFreq = anosFreq.length > 1 ? ['Todos os anos', ...anosFreq] : anosFreq;
+  const [anoFreq, setAnoFreq] = useState(anosFreq.includes(String(ano)) ? String(ano) : anosFreq[0]);
+  const anoEfetivo = opcoesAnoFreq.includes(anoFreq) ? anoFreq : opcoesAnoFreq[0];
+  const mesesDoAno = turmaSel && anoEfetivo !== 'Todos os anos' ? mesesDaTurmaNoAno(turmaSel, +anoEfetivo).map(mesNome) : [];
+  const TODOS_MESES = 'Todos os meses (lista completa)';
+  const opcoesMesFreq = anoEfetivo === 'Todos os anos' ? [TODOS_MESES] : [TODOS_MESES, ...mesesDoAno];
+  const mesAtualNome = mesNome(agora.getMonth());
+  const [mesFreq, setMesFreq] = useState(mesesDoAno.includes(mesAtualNome) ? mesAtualNome : opcoesMesFreq[0]);
+  const mesEfetivo = opcoesMesFreq.includes(mesFreq) ? mesFreq : opcoesMesFreq[0];
   const [mes, setMes] = useState(meses[0]);
   const [alunoId, setAlunoId] = useState(alunoInicial ?? '');
   const [outraData, setOutraData] = useState('');
@@ -56,7 +85,7 @@ export function JanelaGerar({ tipo, fechar, gerar, turmaInicial, alunoInicial, d
   const [semestreAno, setSemestreAno] = useState(semestres[agora.getMonth() < 6 ? 0 : 1]);
   const [anoPref, setAnoPref] = useState(String(ano));
   const titulos: Record<string, [string, string, string]> = {
-    frequencia: ['Gerar frequência de turma', 'Escolha a turma e o mês da lista de presença.', 'chamada'],
+    frequencia: ['Gerar frequência de turma', 'Escolha a turma, o ano e o mês (ou gere a lista completa).', 'chamada'],
     ativos: ['Gerar lista de alunos ativos', 'Escolha a data e o tipo de turma que entram na lista.', 'alunos'],
     turmas: ['Gerar lista de turmas', 'Escolha o ano e o semestre das turmas.', 'turmas'],
     natal: ['Gerar relatório da Operação Natal', 'Escolha o ano da campanha.', 'presente'],
@@ -70,7 +99,7 @@ export function JanelaGerar({ tipo, fechar, gerar, turmaInicial, alunoInicial, d
   const precisaAluno = tipo === 'declaracoes' || tipo === 'autorizacoes';
   const enviar = () => {
     let p = '';
-    if (tipo === 'frequencia') p = mes;
+    if (tipo === 'frequencia') p = anoEfetivo === 'Todos os anos' ? 'Lista completa' : mesEfetivo === TODOS_MESES ? `Todos os meses de ${anoEfetivo}` : `${mesEfetivo} de ${anoEfetivo}`;
     if (tipo === 'ativos') p = quando.startsWith('Hoje') ? hoje() : quando === 'Início do semestre' ? `01/07/${ano}` : outraData;
     if (tipo === 'turmas' || tipo === 'oficinas') p = `${semestre} de ${anoSel}`;
     if (tipo === 'natal') p = campanha;
@@ -84,7 +113,10 @@ export function JanelaGerar({ tipo, fechar, gerar, turmaInicial, alunoInicial, d
         {tipo === 'saude' && <CampoSelect rotulo="Turma" obrigatorio valor={turmaId} onChange={setTurmaId} opcoes={turmas.map(t => ({ v: t.id, t: t.nome }))} />}
         {tipo === 'frequencia' && <>
           <CampoSelect rotulo="Turma" obrigatorio valor={turmaId} onChange={setTurmaId} opcoes={turmas.map(t => ({ v: t.id, t: t.nome }))} />
-          <CampoSelect rotulo="Mês" obrigatorio valor={mes} onChange={setMes} opcoes={meses} />
+          <div className="linha-2 igual">
+            <CampoSelect rotulo="Ano" obrigatorio valor={anoEfetivo} onChange={setAnoFreq} opcoes={opcoesAnoFreq} />
+            <CampoSelect rotulo="Mês" obrigatorio valor={mesEfetivo} onChange={setMesFreq} opcoes={opcoesMesFreq} />
+          </div>
         </>}
         {precisaAluno && (
           <CampoSelect rotulo="Aluno" obrigatorio vazio="Escolha o aluno" valor={alunoId} onChange={setAlunoId} opcoes={alunosAtivos.map(a => ({ v: a.id, t: a.nome }))} />

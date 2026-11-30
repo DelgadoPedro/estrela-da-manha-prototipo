@@ -31,6 +31,8 @@ export const ICONES = {
   documento:'<path d="M14 3H7C6.46957 3 5.96086 3.21071 5.58579 3.58579C5.21071 3.96086 5 4.46957 5 5V19C5 19.5304 5.21071 20.0391 5.58579 20.4142C5.96086 20.7893 6.46957 21 7 21H17C17.5304 21 18.0391 20.7893 18.4142 20.4142C18.7893 20.0391 19 19.5304 19 19V8L14 3Z"/><path d="M14 3V8H19"/><path d="M9 13H15M9 17H15"/>',
   // Olho de "visualizar" (Think Aloud: a seta da linha não dizia que abria a ficha).
   ver:'<path d="M2 12C2 12 5.5 5 12 5C18.5 5 22 12 22 12C22 12 18.5 19 12 19C5.5 19 2 12 2 12Z"/><path d="M12 15C13.6569 15 15 13.6569 15 12C15 10.3431 13.6569 9 12 9C10.3431 9 9 10.3431 9 12C9 13.6569 10.3431 15 12 15Z"/>',
+  // Ajuda (?) usada nas dicas ao lado de botões (Think Aloud, itens 45 e 48).
+  ajuda:'<path d="M12 21C16.9706 21 21 16.9706 21 12C21 7.02944 16.9706 3 12 3C7.02944 3 3 7.02944 3 12C3 16.9706 7.02944 21 12 21Z"/><path d="M9.5 9.25C9.75 8.2 10.75 7.5 12 7.5C13.5 7.5 14.5 8.4 14.5 9.6C14.5 10.7 13.8 11.2 12.8 11.7C12.2 12 12 12.4 12 13.2"/><path d="M12 16.5H12.01"/>',
   // TODO(design): marca de confirmação usada dentro de componentes do Figma, sem componente Ícone/ próprio.
   feito:'<path d="M5 12.5L10 17.5L19 7"/>',
 } as const;

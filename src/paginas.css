@@ -15,7 +15,8 @@
 /* Ficha */
 .ficha { gap: 16px; }
 .ficha.com-faixa { min-height: 960px; height: auto; }
-.faixa-inativo { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 18px; background: var(--borda); border-radius: 12px; font-size: 16px; color: var(--texto-2); flex: none; }
+.faixa-inativo { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 18px; background: var(--inativo-claro); border-radius: 12px; font-size: 16px; color: var(--inativo); flex: none; }
+.faixa-inativo .espaco { flex: 1; }
 .ficha-topo { display: flex; align-items: center; gap: 12px; padding: 24px; background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio-xl); flex: none; }
 .foto-padrao { border-radius: 20px; flex: none; margin-right: 12px; background: var(--verde-claro); }
 .ficha-id { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
@@ -292,6 +293,13 @@ button.atalho-rel:hover { border-color: var(--verde); }
 .relatorio-impresso p { font-size: 14px; margin-bottom: 14px; }
 .relatorio-impresso table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .relatorio-impresso th, .relatorio-impresso td { border: 1px solid #999; padding: 5px 7px; text-align: left; }
+.relatorio-impresso thead { display: table-header-group; break-inside: avoid; break-after: avoid; page-break-after: avoid; }
+.relatorio-impresso tbody tr { break-inside: avoid; page-break-inside: avoid; }
+.relatorio-impresso tbody tr:first-child { break-before: avoid; page-break-before: avoid; }
+.relatorio-secao { margin-top: 22px; }
+.relatorio-secao:first-of-type { margin-top: 8px; }
+.relatorio-secao h2 { font-size: 16px; font-weight: 600; margin-bottom: 8px; break-after: avoid; page-break-after: avoid; }
+.relatorio-secao.manter-junto { break-inside: avoid; page-break-inside: avoid; }
 
 @media print {
   .area-relatorio { display: block !important; padding: 15mm; }
@@ -392,6 +400,19 @@ button.atalho-rel:hover { border-color: var(--verde); }
 .ficha-id { flex: 1 1 360px; }
 .ficha-nome h1 { white-space: nowrap; }
 .ficha-acoes { display: flex; flex-wrap: wrap; gap: 12px; margin-left: auto; }
+
+/* Botão (?) de ajuda ao lado de ações (Think Aloud, itens 45 e 48) */
+.botao-com-dica { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.dica-ajuda { position: relative; display: inline-flex; align-items: center; }
+.dica-ajuda-botao { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid var(--borda-forte); background: var(--superficie); color: var(--texto-suave); cursor: pointer; }
+.dica-ajuda-botao:hover, .dica-ajuda-botao:focus-visible { border-color: var(--verde-escuro); color: var(--verde-escuro); background: var(--verde-claro); }
+.dica-ajuda-caixa { position: absolute; z-index: 30; width: 300px; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; background: var(--superficie); border: 1px solid var(--borda-forte); border-radius: var(--raio-md); box-shadow: 0 8px 24px rgba(0,0,0,.14); font-size: 15px; line-height: 1.4; color: var(--texto); text-align: left; white-space: normal; font-weight: 400; }
+.dica-ajuda-caixa.direita { right: 0; }
+.dica-ajuda-caixa.esquerda { left: 0; }
+.dica-ajuda-caixa.baixo { top: calc(100% + 6px); }
+.dica-ajuda-caixa.cima { bottom: calc(100% + 6px); }
+.dica-ajuda-caixa b { color: var(--verde-escuro); font-weight: 600; }
+.previa-papel .relatorio-impresso { overflow-x: auto; }
 .turma-topo { flex-wrap: wrap; padding: 14px 24px; row-gap: 10px; }
 .turma-topo h1 { white-space: nowrap; }
 .turma-info strong { white-space: nowrap; }

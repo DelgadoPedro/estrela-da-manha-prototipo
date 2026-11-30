@@ -1,4 +1,4 @@
-import { formatar, hoje, ordemData } from '../utils/datas';
+import { formatar, hoje, lerData, ordemData } from '../utils/datas';
 import type { Aluno, Chamadas, HorarioDia, Marca, Modalidade, Turma } from './tipos';
 
 const SEG_QUA = (i: string, f: string): HorarioDia[] => [{ dia: 'Segunda', inicio: i, fim: f }, { dia: 'Quarta', inicio: i, fim: f }];
@@ -79,10 +79,87 @@ export function turmasIniciais(alunos: Aluno[]): Turma[] {
   return lista;
 }
 
+/** Anos disponíveis dinamicamente para uma turma (com base em início, encerramento, chamadas e ano atual). */
+export function anosDaTurma(turma: Turma): number[] {
+  const atual = new Date().getFullYear();
+  const anos = new Set<number>([atual]);
+  const ini = lerData(turma.inicio); if (ini) anos.add(ini.getFullYear());
+  const fim = lerData(turma.encerramento); if (fim) anos.add(fim.getFullYear());
+  for (const d of Object.keys(turma.chamadas)) { const dt = lerData(d); if (dt) anos.add(dt.getFullYear()); }
+  const min = Math.min(...anos), max = Math.max(...anos);
+  const out: number[] = [];
+  for (let a = max; a >= min; a--) out.push(a);
+  return out;
+}
+
+/** Meses (0-indexed) disponíveis dinamicamente para a turma em um ano, acompanhando a passagem do tempo e os dados. */
+export function mesesDaTurmaNoAno(turma: Turma, ano: number): number[] {
+  const agora = new Date();
+  const anoAtual = agora.getFullYear();
+  let ultimo = ano < anoAtual ? 11 : ano === anoAtual ? agora.getMonth() : -1;
+  const fim = lerData(turma.encerramento);
+  if (fim && fim.getFullYear() === ano) ultimo = Math.max(ultimo, fim.getMonth());
+  const ini = lerData(turma.inicio);
+  if (ini && ini.getFullYear() === ano) ultimo = Math.max(ultimo, ini.getMonth());
+  for (const d of Object.keys(turma.chamadas)) {
+    const dt = lerData(d);
+    if (dt && dt.getFullYear() === ano) ultimo = Math.max(ultimo, dt.getMonth());
+  }
+  if (ultimo < 0) return [];
+  const primeiro = ano > anoAtual && ini && ini.getFullYear() === ano ? ini.getMonth() : 0;
+  return Array.from({ length: ultimo - primeiro + 1 }, (_, i) => primeiro + i);
+}
+
+/** Lista ordenada de { mes, ano } ativos da turma (para gerar a lista de frequência completa por mês). */
+export function mesesAtivosDaTurma(turma: Turma, filtroAno?: number, filtroSemestre?: 1 | 2): { mes: number; ano: number }[] {
+  const datas = [
+    lerData(turma.inicio),
+    ...Object.keys(turma.chamadas).map(lerData),
+  ].filter(Boolean) as Date[];
+  const fimRef = [
+    lerData(turma.encerramento),
+    ...Object.keys(turma.chamadas).map(lerData),
+    !turma.encerramento ? new Date() : null,
+  ].filter(Boolean) as Date[];
+  const ini = datas.length ? new Date(Math.min(...datas.map(d => d.getTime()))) : new Date();
+  const fim = fimRef.length ? new Date(Math.max(...fimRef.map(d => d.getTime()))) : ini;
+  const out: { mes: number; ano: number }[] = [];
+  let a = ini.getFullYear(), m = ini.getMonth();
+  const fimA = fim.getFullYear(), fimM = fim.getMonth();
+  while (a < fimA || (a === fimA && m <= fimM)) {
+    const okAno = filtroAno === undefined || a === filtroAno;
+    const okSem = filtroSemestre === undefined || (filtroSemestre === 1 ? m < 6 : m >= 6);
+    if (okAno && okSem) out.push({ mes: m, ano: a });
+    m++;
+    if (m > 11) { m = 0; a++; }
+  }
+  return out;
+}
+
+/** Todas as datas previstas de aula da turma num mês específico (0-indexed), mais eventuais chamadas extras registradas no mesmo mês. */
+export function datasDeAulaNoMes(turma: Turma, mes: number, ano: number): string[] {
+  const dias = new Set(turma.horarios.map(h => INDICE_DIA[h.dia]));
+  const set = new Set<string>();
+  const d = new Date(ano, mes, 1);
+  while (d.getMonth() === mes) {
+    if (dias.has(d.getDay())) set.add(formatar(d));
+    d.setDate(d.getDate() + 1);
+  }
+  for (const data of Object.keys(turma.chamadas)) {
+    const [, mm, aa] = data.split('/');
+    if (+mm - 1 === mes && +aa === ano) set.add(data);
+  }
+  return [...set].sort((a, b) => ordemData(a) - ordemData(b));
+}
+
 export function frequenciaAluno(turma: Turma, alunoId: string): number | null {
+  return frequenciaAlunoNasDatas(turma, alunoId, Object.keys(turma.chamadas));
+}
+
+export function frequenciaAlunoNasDatas(turma: Turma, alunoId: string, datas: string[]): number | null {
   let p = 0, f = 0;
-  for (const dia of Object.values(turma.chamadas)) {
-    const r = dia[alunoId];
+  for (const data of datas) {
+    const r = turma.chamadas[data]?.[alunoId];
     if (r?.m === 'P') p++;
     if (r?.m === 'F') f++;
   }

@@ -6,26 +6,27 @@ import { Botao } from '../../components/Botao';
 import { Campo, CampoSelect, GrupoOpcoes } from '../../components/Campo';
 import { EtiquetaPendente } from '../../components/Etiqueta';
 import { BotoesJanela, JanelaConfirmacao } from '../../components/Janela';
-import { JanelaDesativar, juntarNomes, lerOrigem, rotuloEtiquetaTurma, turmaPrincipal } from './comum';
+import { JanelaDesativar, MOTIVOS_DESATIVACAO, juntarNomes, lerOrigem, rotuloEtiquetaTurma, turmaPrincipal } from './comum';
 import { CamposEndereco } from './CamposEndereco';
-import { TIPOS_DOCUMENTO, comporEndereco, separarEndereco, dataValida, idadeTexto, idade, lerDocumento, mascaraCPF, mascaraData, mascaraDocumento, mascaraTelefone } from '../../utils/datas';
+import { TIPOS_DOCUMENTO, comporEndereco, separarEndereco, dataValida, hoje, idadeTexto, idade, lerDocumento, mascaraCPF, mascaraData, mascaraDocumento, mascaraTelefone } from '../../utils/datas';
 import { NOME_MODALIDADE } from '../../data/tipos';
 import type { Aluno, Modalidade } from '../../data/tipos';
 import type { PartesEndereco } from '../../utils/datas';
 
-type Parte = 'modalidade' | 'dados' | 'saude' | 'responsaveis' | 'documentos';
-const PARTES: { id: Parte; nome: string }[] = [
+type Parte = 'modalidade' | 'dados' | 'saude' | 'responsaveis' | 'documentos' | 'saida';
+const PARTES_BASE: { id: Parte; nome: string }[] = [
   { id: 'modalidade', nome: 'Modalidade e turma' }, { id: 'dados', nome: 'Dados da criança' }, { id: 'saude', nome: 'Saúde' },
   { id: 'responsaveis', nome: 'Responsáveis' }, { id: 'documentos', nome: 'Documentos' },
 ];
 const ROTULOS: Record<string, string> = {
   nome: 'Nome', nascimento: 'Data de nascimento', sexo: 'Sexo', cpf: 'CPF', endereco: 'Endereço', escola: 'Escola regular',
   modalidade: 'Modalidade', turma: 'Turma', alergia: 'Alergia', condicao: 'Condição de saúde',
+  saidaData: 'Data da saída', saidaMotivo: 'Motivo da saída',
 };
-const parteDe = (k: string): Parte => (k.startsWith('r') && /^r\d/.test(k) ? 'responsaveis' : k.startsWith('doc') ? 'documentos' : k === 'modalidade' || k === 'turma' ? 'modalidade' : k === 'alergia' || k === 'condicao' ? 'saude' : 'dados');
+const parteDe = (k: string): Parte => (k.startsWith('r') && /^r\d/.test(k) ? 'responsaveis' : k.startsWith('doc') ? 'documentos' : k.startsWith('saida') ? 'saida' : k === 'modalidade' || k === 'turma' ? 'modalidade' : k === 'alergia' || k === 'condicao' ? 'saude' : 'dados');
 
 function planificar(a: Aluno, turmaId: string) {
-  const v: Record<string, string> = { nome: a.nome, nascimento: a.nascimento, sexo: a.sexo, endereco: a.endereco, cpf: a.cpf, escola: a.escola, modalidade: a.modalidade, turma: turmaId, alergia: a.alergia, condicao: a.condicao };
+  const v: Record<string, string> = { nome: a.nome, nascimento: a.nascimento, sexo: a.sexo, endereco: a.endereco, cpf: a.cpf, escola: a.escola, modalidade: a.modalidade, turma: turmaId, alergia: a.alergia, condicao: a.condicao, saidaData: a.desativacao?.data ?? '', saidaMotivo: a.desativacao?.motivo ?? '' };
   a.responsaveis.forEach((r, i) => { v[`r${i}nome`] = r.nome; v[`r${i}parentesco`] = r.parentesco; v[`r${i}telefone`] = r.telefone; v[`r${i}documento`] = r.documento; });
   a.documentos.forEach((x, i) => { v[`doc${i}`] = x.situacao; });
   return v;
@@ -77,6 +78,10 @@ export default function EditarCadastro() {
     if (!v.nome?.trim()) e.nome = 'Preencha este campo.';
     if (!dataValida(v.nascimento)) e.nascimento = 'Escreva a data no formato dd/mm/aaaa.';
     if (!endereco.rua.trim()) e.endereco = 'Preencha a rua.'; else if (!endereco.numero.trim()) e.endereco = 'Preencha o número (ou escreva s/n).'; else if (!endereco.bairro.trim()) e.endereco = 'Preencha o bairro.';
+    if (aluno.status === 'Inativo') {
+      if (!dataValida(v.saidaData)) e.saidaData = 'Escreva a data no formato dd/mm/aaaa.';
+      if (!v.saidaMotivo) e.saidaMotivo = 'Escolha um motivo.';
+    }
     setErros(e);
     if (Object.keys(e).length) { setJanela(null); setParte(parteDe(Object.keys(e)[0])); return; }
     const resp = respVisiveis.map(i => ({ nome: v[`r${i}nome`] ?? '', parentesco: v[`r${i}parentesco`] ?? '', telefone: v[`r${i}telefone`] ?? '', documento: v[`r${i}documento`] ?? '' })).filter(r => r.nome.trim());
@@ -85,6 +90,7 @@ export default function EditarCadastro() {
     const novo: Aluno = {
       ...aluno, nome: v.nome, nascimento: v.nascimento, sexo: v.sexo, cpf: v.cpf, endereco: v.endereco, enderecoPartes: endereco, escola: v.escola, modalidade: v.modalidade as Modalidade,
       alergia: v.alergia, condicao: v.condicao, responsaveis: resp, turmaIds,
+      ...(aluno.status === 'Inativo' ? { desativacao: { data: v.saidaData, motivo: v.saidaMotivo } } : {}),
       documentos: aluno.documentos.map((x, i) => ({ ...x, situacao: (x.nome === 'CPF da criança' && v.cpf ? 'Entregue' : v[`doc${i}`]) as 'Entregue' | 'Pendente' })),
       historico: mudou.length ? [...aluno.historico, { data: new Date().toLocaleDateString('pt-BR'), texto: `Cadastro atualizado: ${juntarNomes(nomesMudou)}.` }] : aluno.historico,
     };
@@ -99,7 +105,9 @@ export default function EditarCadastro() {
     const t = turmasMod.find(x => x.id === v.turma);
     return v.modalidade === 'infantil' && t && i <= 6 ? `${idadeTexto(v.nascimento)}. Idade certa para a ${t.curto}.` : `${idadeTexto(v.nascimento)}.`;
   };
-  const titulo = PARTES.find(p => p.id === parte)!.nome;
+  const partes = aluno.status === 'Inativo' ? [...PARTES_BASE, { id: 'saida' as Parte, nome: 'Saída da ONG' }] : PARTES_BASE;
+  const motivosSaida = v.saidaMotivo && !MOTIVOS_DESATIVACAO.includes(v.saidaMotivo) ? [v.saidaMotivo, ...MOTIVOS_DESATIVACAO] : MOTIVOS_DESATIVACAO;
+  const titulo = (partes.find(p => p.id === parte) ?? partes[0]).nome;
   return (
     <Pagina fixa className="editar">
       <BarraCaminho onVoltar={sair} />
@@ -110,7 +118,7 @@ export default function EditarCadastro() {
       <div className="editar-corpo">
         <nav className="menu-partes" aria-label="Partes do cadastro">
           <p>Partes do cadastro</p>
-          {PARTES.map(p => (
+          {partes.map(p => (
             <button key={p.id} type="button" className={p.id === parte ? 'ativo' : ''} aria-current={p.id === parte ? 'true' : undefined} onClick={() => setParte(p.id)}>
               <span>{p.nome}</span>{tagParte(p.id)}
             </button>
@@ -184,6 +192,15 @@ export default function EditarCadastro() {
                     <GrupoOpcoes rotulo={`Situação de ${x.nome}`} valor={v[`doc${i}`]} onChange={val => set(`doc${i}`, val)} opcoes={['Entregue', 'Pendente']} compacto />
                   </div>
                 ))}
+              </div>
+            )}
+            {parte === 'saida' && aluno.status === 'Inativo' && (
+              <div className="pilha">
+                <div className="campo-dia">
+                  <Campo rotulo="Data da saída" obrigatorio valor={v.saidaData} onChange={x => set('saidaData', x)} mascara={mascaraData} antes={antes('saidaData')} erro={erros.saidaData}
+                    ajuda={<button type="button" className="link-texto" onClick={() => set('saidaData', hoje())}>Usar data de hoje ({hoje()})</button>} />
+                </div>
+                <GrupoOpcoes rotulo="Motivo da saída" obrigatorio valor={v.saidaMotivo} onChange={x => set('saidaMotivo', x)} opcoes={motivosSaida} erro={erros.saidaMotivo} />
               </div>
             )}
           </div>

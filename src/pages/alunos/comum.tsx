@@ -5,7 +5,7 @@ import { CaixaAviso } from '../../components/Lista';
 import type { Aluno, Turma } from '../../data/tipos';
 import { Botao } from '../../components/Botao';
 import { BotoesJanela, JanelaConfirmacao } from '../../components/Janela';
-import { Campo, CampoSelect } from '../../components/Campo';
+import { Campo, CampoSelect, GrupoOpcoes } from '../../components/Campo';
 import { Icone } from '../../components/Icone';
 import { dataValida, hoje, mascaraData } from '../../utils/datas';
 
@@ -74,14 +74,17 @@ export function JanelaAdicionarTurma({ aluno, fechar }: { aluno: Aluno; fechar: 
 }
 
 // TODO(design): o Figma só mostra "Mudou de cidade" como motivo. As outras opções são provisórias.
-const MOTIVOS = ['Mudou de cidade', 'Mudou de escola', 'Família pediu a saída', 'Outro'];
+export const MOTIVOS_DESATIVACAO = ['Mudou de cidade', 'Mudou de escola', 'Família pediu a saída', 'Outro'];
 
 export function JanelaDesativar({ alunos, turmas, fechar, confirmar }: { alunos: Aluno[]; turmas: Turma[]; fechar: () => void; confirmar: (data: string, motivo: string) => void }) {
-  const [data, setData] = useState(hoje());
+  // Think Aloud (item 43): a data não começa pré-preenchida com hoje para evitar salvar a data errada por distração.
+  const [data, setData] = useState('');
   const [motivo, setMotivo] = useState('');
   const [erros, setErros] = useState<Record<string, string>>({});
   const [lista, setLista] = useState(false);
   const um = alunos.length === 1;
+  const mudarData = (v: string) => { setData(v); setErros(e => ({ ...e, data: '' })); };
+  const mudarMotivo = (v: string) => { setMotivo(v); setErros(e => ({ ...e, motivo: '' })); };
   const enviar = () => {
     const e: Record<string, string> = {};
     if (!dataValida(data)) e.data = 'Escreva a data no formato dd/mm/aaaa.';
@@ -90,15 +93,50 @@ export function JanelaDesativar({ alunos, turmas, fechar, confirmar }: { alunos:
     if (!Object.keys(e).length) confirmar(data, motivo);
   };
   return (
-    <JanelaConfirmacao titulo={um ? `Desativar ${alunos[0].nome}?` : `Desativar ${alunos.length} alunos?`} texto="Use quando o aluno sai da ONG. A ficha e o histórico continuam guardados, e dá para reativar depois." icone="arquivar" perigo fechar={fechar}>
+    <JanelaConfirmacao titulo={um ? `Desativar ${alunos[0].nome}?` : `Desativar ${alunos.length} alunos?`} texto="Use quando o aluno sai da ONG. A ficha e o histórico continuam guardados, e dá para reativar depois." icone="arquivar" perigo fechar={fechar} largura={720}>
       {!um && <ListaExibir alunos={alunos} turmas={turmas} aberta={lista} alternar={() => setLista(!lista)} />}
-      <div className="linha-2">
-        <Campo rotulo="Data da saída" obrigatorio valor={data} onChange={setData} mascara={mascaraData} erro={erros.data} />
-        <CampoSelect rotulo="Motivo" obrigatorio valor={motivo} onChange={setMotivo} opcoes={MOTIVOS} vazio="Escolha um motivo" erro={erros.motivo} />
+      <div className="pilha">
+        <div className="campo-dia">
+          <Campo rotulo="Data da saída" obrigatorio valor={data} onChange={mudarData} mascara={mascaraData} erro={erros.data}
+            ajuda={<button type="button" className="link-texto" onClick={() => mudarData(hoje())}>Usar data de hoje ({hoje()})</button>} />
+        </div>
+        <GrupoOpcoes rotulo="Motivo" obrigatorio valor={motivo} onChange={mudarMotivo} opcoes={MOTIVOS_DESATIVACAO} erro={erros.motivo} />
       </div>
       <BotoesJanela>
         <Botao tipo="secundario" largo onClick={fechar}>Cancelar ação</Botao>
         <Botao tipo="perigo-cheio" largo onClick={enviar}>{um ? 'Desativar aluno' : 'Desativar alunos'}</Botao>
+      </BotoesJanela>
+    </JanelaConfirmacao>
+  );
+}
+
+/** Permite corrigir data e motivo da saída direto pela ficha de um aluno inativo (Think Aloud, item 43). */
+export function JanelaEditarSaida({ aluno, fechar, salvar }: { aluno: Aluno; fechar: () => void; salvar: (data: string, motivo: string) => void }) {
+  const [data, setData] = useState(aluno.desativacao?.data ?? '');
+  const [motivo, setMotivo] = useState(aluno.desativacao?.motivo ?? '');
+  const [erros, setErros] = useState<Record<string, string>>({});
+  const opcoes = motivo && !MOTIVOS_DESATIVACAO.includes(motivo) ? [motivo, ...MOTIVOS_DESATIVACAO] : MOTIVOS_DESATIVACAO;
+  const mudarData = (v: string) => { setData(v); setErros(e => ({ ...e, data: '' })); };
+  const mudarMotivo = (v: string) => { setMotivo(v); setErros(e => ({ ...e, motivo: '' })); };
+  const enviar = () => {
+    const e: Record<string, string> = {};
+    if (!dataValida(data)) e.data = 'Escreva a data no formato dd/mm/aaaa.';
+    if (!motivo) e.motivo = 'Escolha um motivo.';
+    setErros(e);
+    if (!Object.keys(e).length) salvar(data, motivo);
+  };
+  return (
+    <JanelaConfirmacao titulo={`Editar saída de ${aluno.nome}`} texto="Corrija a data ou o motivo registrados quando o aluno saiu da ONG." icone="editar" fechar={fechar} largura={720}>
+      <div className="pilha">
+        <div className="campo-dia">
+          <Campo rotulo="Data da saída" obrigatorio valor={data} onChange={mudarData} mascara={mascaraData} erro={erros.data}
+            ajuda={<button type="button" className="link-texto" onClick={() => mudarData(hoje())}>Usar data de hoje ({hoje()})</button>} />
+        </div>
+        <GrupoOpcoes rotulo="Motivo" obrigatorio valor={motivo} onChange={mudarMotivo} opcoes={opcoes} erro={erros.motivo} />
+      </div>
+      <BotoesJanela>
+        <Botao tipo="secundario" largo onClick={fechar}>Cancelar</Botao>
+        <Botao largo icone="salvar" onClick={enviar}>Salvar saída</Botao>
       </BotoesJanela>
     </JanelaConfirmacao>
   );

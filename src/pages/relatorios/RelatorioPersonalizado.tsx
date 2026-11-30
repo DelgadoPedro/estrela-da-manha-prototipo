@@ -8,6 +8,7 @@ import { EstrelaCheia, Icone } from '../../components/Icone';
 import { JanelaAdicionarAtalho, TabelaImpressao, useGerar } from './comum';
 import { EditarAtalhosHome } from '../home/Home';
 import { gerarRelatorio } from '../../data/relatorios';
+import { anosDaTurma, mesesDaTurmaNoAno } from '../../data/turmas';
 import { NOME_MODALIDADE } from '../../data/tipos';
 import type { Modalidade } from '../../data/tipos';
 import { mesNome } from '../../utils/datas';
@@ -37,7 +38,16 @@ export default function RelatorioPersonalizado() {
   const [salvarAtalho, setSalvarAtalho] = useState(false);
   const [editarHome, setEditarHome] = useState(false);
   const turma = turmasOp.find(t => t.id === turmaId) ?? turmasOp[0];
-  const periodo = `${mes === 'Todos os meses' ? semestre : mes} de ${anoSel}`;
+  const comTurma = tipo === 'frequencia';
+  const anosOp = comTurma && turma ? anosDaTurma(turma).map(String) : [String(ano), String(ano - 1)];
+  const anoEfetivo = anosOp.includes(anoSel) ? anoSel : anosOp[0];
+  const mesesOp = comTurma && turma
+    ? ['Todos os meses', ...mesesDaTurmaNoAno(turma, +anoEfetivo).map(mesNome)]
+    : ['Todos os meses', ...Array.from({ length: 12 }, (_, i) => mesNome(i))];
+  const mesEfetivo = mesesOp.includes(mes) ? mes : mesesOp[0];
+  const periodo = mesEfetivo === 'Todos os meses'
+    ? (semestre === 'Ano todo' ? `Todos os meses de ${anoEfetivo}` : `${semestre} de ${anoEfetivo}`)
+    : `${mesEfetivo} de ${anoEfetivo}`;
   const nomeTipo = O_QUE.find(o => o.v === tipo)!.t;
   const comAluno = tipo === 'declaracoes';
   const params = { tipo, turmaId: turma?.id, periodo, incluir, formato, de: '/relatorios/personalizado', aluno: comAluno ? alunoId : undefined, modalidade: tipoTurma === 'Todas' ? 'Todos' : (POR_MOD[tipoTurma] ? NOME_MODALIDADE[POR_MOD[tipoTurma] as Modalidade] : 'Todos') };
@@ -49,7 +59,6 @@ export default function RelatorioPersonalizado() {
     aviso('Fixado no acesso rápido');
   };
   const previa = gerarRelatorio(params, s.alunos, s.turmas);
-  const comTurma = tipo === 'frequencia';
   return (
     <Pagina fixa className="personalizado">
       <BarraCaminho voltar="/relatorios" caminho={[{ nome: 'Relatórios', para: '/relatorios' }, { nome: 'Relatório personalizado' }]}>
@@ -72,9 +81,9 @@ export default function RelatorioPersonalizado() {
           )}
           {comAluno && <CampoSelect rotulo="Aluno" obrigatorio vazio="Escolha o aluno" valor={alunoId} onChange={setAlunoId} opcoes={alunosOp.map(a => ({ v: a.id, t: a.nome }))} />}
           <div className="linha-3">
-            <CampoSelect rotulo="Ano" obrigatorio valor={anoSel} onChange={setAnoSel} opcoes={[String(ano), String(ano - 1)]} />
-            <CampoSelect rotulo="Semestre" obrigatorio valor={semestre} onChange={setSemestre} opcoes={['1º semestre', '2º semestre']} />
-            <CampoSelect rotulo="Mês" valor={mes} onChange={setMes} opcoes={['Todos os meses', ...Array.from({ length: 12 }, (_, i) => mesNome(i))]} />
+            <CampoSelect rotulo="Ano" obrigatorio valor={anoEfetivo} onChange={setAnoSel} opcoes={anosOp} />
+            <CampoSelect rotulo="Semestre" obrigatorio valor={semestre} onChange={setSemestre} opcoes={['1º semestre', '2º semestre', 'Ano todo']} />
+            <CampoSelect rotulo="Mês" valor={mesEfetivo} onChange={setMes} opcoes={mesesOp} />
           </div>
           {comTurma && (
             <fieldset className="incluir">

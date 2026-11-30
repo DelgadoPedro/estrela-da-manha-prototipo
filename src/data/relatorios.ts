@@ -1,12 +1,12 @@
-import type { Aluno, AtalhoRel, RelatorioGerado, Turma } from './tipos';
+import type { Aluno, AtalhoRel, RelatorioGerado, SecaoRelatorio, Turma } from './tipos';
 import { CURTO_MODALIDADE, NOME_MODALIDADE } from './tipos';
-import { frequenciaAluno } from './turmas';
-import { dataPorExtenso, idade, hoje, ordemData } from '../utils/datas';
+import { datasDeAulaNoMes, frequenciaAlunoNasDatas, mesesAtivosDaTurma } from './turmas';
+import { dataPorExtenso, idade, hoje, interpretarMesAno, interpretarSemestreAno, mesNome } from '../utils/datas';
 import type { NomeIcone } from '../components/icones';
 
 export interface TipoRelatorio { tipo: string; nome: string; sub: string; icone: NomeIcone }
 export const CATALOGO: TipoRelatorio[] = [
-  { tipo: 'frequencia', nome: 'Frequência de Turma', sub: 'Escolher turma e mês', icone: 'chamada' },
+  { tipo: 'frequencia', nome: 'Frequência de Turma', sub: 'Escolher turma, ano e mês', icone: 'chamada' },
   { tipo: 'ativos', nome: 'Alunos Ativos', sub: 'Escolher a data', icone: 'alunos' },
   { tipo: 'turmas', nome: 'Turmas', sub: 'Escolher semestre e ano', icone: 'turmas' },
   { tipo: 'natal', nome: 'Operação Natal', sub: 'Escolher o ano', icone: 'presente' },
@@ -44,17 +44,42 @@ export function gerarRelatorio(p: ParamsRelatorio, alunos: Aluno[], turmas: Turm
     case 'frequencia': {
       const turma = turmas.find(t => t.id === p.turmaId) ?? turmas[0];
       const inc = p.incluir ?? ['Nome e idade', 'Presença por dia', 'Espaço para assinatura'];
-      const datas = Object.keys(turma.chamadas).sort((a, b) => ordemData(a) - ordemData(b)).slice(-7);
+      const membros = alunos.filter(a => a.turmaIds.includes(turma.id)).sort(porNome);
       const dia = inc.includes('Presença por dia');
-      const colunas = ['Aluno', ...(inc.includes('Nome e idade') ? ['Idade'] : []), ...(dia ? datas.map(d => d.slice(0, 5)) : []), 'Freq.', ...(inc.includes('Telefone do responsável') ? ['Telefone'] : []), ...(inc.includes('Espaço para assinatura') ? ['Assinatura'] : [])];
-      const linhas = alunos.filter(a => a.turmaIds.includes(turma.id)).sort(porNome).map(a => {
-        const fr = frequenciaAluno(turma, a.id);
-        return [a.nome, ...(inc.includes('Nome e idade') ? [String(idade(a.nascimento) ?? '')] : []),
-          ...(dia ? datas.map(d => { const m = turma.chamadas[d]?.[a.id]?.m; return m === 'P' ? 'P' : m === 'F' ? 'F' : m === 'J' ? 'J' : '-'; }) : []),
-          fr === null ? '-' : `${fr}%`, ...(inc.includes('Telefone do responsável') ? [a.responsaveis[0]?.telefone ?? ''] : []), ...(inc.includes('Espaço para assinatura') ? [''] : [])];
-      });
-      return pronto('Frequência de turma', `Frequência de turma · ${turma.nome} · ${periodo}`, `Frequencia_${arquivoSeguro(turma.nome)}_${arquivoSeguro(periodo)}`, colunas, linhas,
-        'Depois de assinada, guarde a folha impressa na pasta da turma.');
+      const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+      const montarMes = (mes: number, ano: number): SecaoRelatorio => {
+        const datas = datasDeAulaNoMes(turma, mes, ano);
+        const colunas = ['Aluno', ...(inc.includes('Nome e idade') ? ['Idade'] : []), ...(dia ? datas.map(d => d.slice(0, 5)) : []), 'Freq.', ...(inc.includes('Telefone do responsável') ? ['Telefone'] : []), ...(inc.includes('Espaço para assinatura') ? ['Assinatura'] : [])];
+        const linhas = membros.map(a => {
+          const fr = frequenciaAlunoNasDatas(turma, a.id, datas);
+          return [a.nome, ...(inc.includes('Nome e idade') ? [String(idade(a.nascimento) ?? '')] : []),
+            ...(dia ? datas.map(d => { const m = turma.chamadas[d]?.[a.id]?.m; return m === 'P' ? 'P' : m === 'F' ? 'F' : m === 'J' ? 'J' : ''; }) : []),
+            fr === null ? '-' : `${fr}%`, ...(inc.includes('Telefone do responsável') ? [a.responsaveis[0]?.telefone ?? ''] : []), ...(inc.includes('Espaço para assinatura') ? [''] : [])];
+        });
+        return { subtitulo: `${cap(mesNome(mes))} de ${ano}`, colunas, linhas };
+      };
+      const mesAno = interpretarMesAno(periodo);
+      if (mesAno) {
+        const sec = montarMes(mesAno.mes, mesAno.ano);
+        return pronto('Frequência de turma', `Frequência de turma · ${turma.nome} · ${periodo}`, `Frequencia_${arquivoSeguro(turma.nome)}_${arquivoSeguro(periodo)}`, sec.colunas, sec.linhas,
+          'Depois de assinada, guarde a folha impressa na pasta da turma.');
+      }
+      // Lista completa (todos os meses do ano, do semestre ou de toda a turma), com uma tabela por mês empilhada.
+      const semAno = interpretarSemestreAno(periodo);
+      const todosAno = /^Todos os meses de (\d{4})$/i.exec(periodo);
+      const listaMeses = semAno
+        ? mesesAtivosDaTurma(turma, semAno.ano, semAno.semestre)
+        : todosAno
+          ? mesesAtivosDaTurma(turma, +todosAno[1])
+          : mesesAtivosDaTurma(turma);
+      const mesesUsar = listaMeses.length ? listaMeses : [{ mes: new Date().getMonth(), ano: new Date().getFullYear() }];
+      const secoes = mesesUsar.map(({ mes, ano }) => montarMes(mes, ano));
+      const avisoLista = listaMeses.length
+        ? 'Depois de assinada, guarde a folha impressa na pasta da turma.'
+        : 'Nenhuma aula prevista ou registrada no período escolhido; mostrando o mês atual.';
+      const r = pronto('Frequência de turma', `Frequência de turma · ${turma.nome} · ${periodo || 'Lista completa'} (${secoes.length} ${secoes.length === 1 ? 'mês' : 'meses'})`,
+        `Frequencia_${arquivoSeguro(turma.nome)}_${arquivoSeguro(periodo || 'Completa')}`, secoes[0].colunas, secoes[0].linhas, avisoLista);
+      return { ...r, secoes };
     }
     case 'ativos': {
       const lista = alunos.filter(a => a.status === 'Ativo' && (!p.modalidade || p.modalidade === 'Todos' || NOME_MODALIDADE[a.modalidade] === p.modalidade)).sort(porNome);
@@ -128,4 +153,19 @@ export function gerarRelatorio(p: ParamsRelatorio, alunos: Aluno[], turmas: Turm
   }
 }
 
-export function paginasRelatorio(r: RelatorioGerado) { return Math.max(1, Math.ceil(r.linhas.length / 34)); }
+export function paginasRelatorio(r: RelatorioGerado) {
+  if (!r.secoes?.length) return Math.max(1, Math.ceil(r.linhas.length / 34));
+  // Mesma regra de quebra de gerarPdfSecoes: nunca separa cabeçalho da 1ª linha da tabela.
+  let paginas = 1, y = 748;
+  for (let s = 0; s < r.secoes.length; s++) {
+    const sec = r.secoes[s];
+    const gap = s > 0 && y < 780 ? 16 : 0;
+    if (y - gap - 58 < 55) { paginas++; y = 790; } else y -= gap;
+    y -= 38; // subtítulo + cabeçalho
+    for (let i = 0; i < sec.linhas.length; i++) {
+      if (y < 55) { paginas++; y = 790 - 38; }
+      y -= 20;
+    }
+  }
+  return paginas;
+}

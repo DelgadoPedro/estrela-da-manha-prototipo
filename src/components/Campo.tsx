@@ -36,12 +36,12 @@ const mensagem = (id: string, erro?: string, ajuda?: ReactNode, antes?: string) 
   </>
 );
 
-export function Campo({ rotulo, valor, onChange, obrigatorio, erro, ajuda, pendente, antes, className = '', soLeitura, placeholder, mascara, multilinha, autoFocus }: BaseCampo & { placeholder?: string; mascara?: (v: string) => string; multilinha?: boolean; autoFocus?: boolean }) {
+export function Campo({ rotulo, valor, onChange, onBlur, obrigatorio, erro, ajuda, pendente, antes, className = '', soLeitura, placeholder, mascara, multilinha, autoFocus }: BaseCampo & { placeholder?: string; mascara?: (v: string) => string; multilinha?: boolean; autoFocus?: boolean; onBlur?: () => void }) {
   const id = useId();
   const mostraPendente = pendente && !valor;
   const estado = erro ? 'erro' : antes !== undefined ? 'alterado' : mostraPendente ? 'pendente' : '';
   const props = {
-    id, value: valor, readOnly: soLeitura, required: obrigatorio, autoFocus,
+    id, value: valor, readOnly: soLeitura, required: obrigatorio, autoFocus, onBlur,
     placeholder: mostraPendente ? 'Não informado' : placeholder ?? EXEMPLO.get(mascara),
     'aria-invalid': erro ? true : undefined,
     'aria-describedby': erro || ajuda || antes !== undefined ? `${id}-m` : undefined,

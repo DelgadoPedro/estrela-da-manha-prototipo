@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useStore } from '../../store/store';
 import { BarraCaminho, Pagina } from '../../components/Layout';
 import { Botao } from '../../components/Botao';
 import { Abas } from '../../components/Lista';
-import { EtiquetaModalidade, EtiquetaStatus } from '../../components/Etiqueta';
+import { DicaAjuda, EtiquetaModalidade, EtiquetaStatus } from '../../components/Etiqueta';
 import { BotoesJanela, JanelaConfirmacao } from '../../components/Janela';
 import { CampoBusca, CaixaAviso } from '../../components/Lista';
 import { CaixaSelecao } from '../../components/Campo';
@@ -32,13 +32,36 @@ function contar(t: Turma, data: string, alunos: Aluno[]) {
   return { p, f, j, sem: alunos.length - p - f - j };
 }
 
-function AbaChamada({ t, alunos, data, setData }: { t: Turma; alunos: Aluno[]; data: string; setData: (d: string) => void }) {
+type DiaChamada = Record<string, { m: Marca; motivo?: string }>;
+function clonarDia(dia?: DiaChamada): DiaChamada | undefined {
+  if (!dia || !Object.keys(dia).length) return undefined;
+  const out: DiaChamada = {};
+  for (const [k, v] of Object.entries(dia)) out[k] = v.motivo !== undefined ? { m: v.m, motivo: v.motivo } : { m: v.m };
+  return out;
+}
+function clonarChamadas(chamadas: Turma['chamadas']): Record<string, DiaChamada> {
+  const out: Record<string, DiaChamada> = {};
+  for (const [data, dia] of Object.entries(chamadas)) {
+    const copia = clonarDia(dia);
+    if (copia) out[data] = copia;
+  }
+  return out;
+}
+function diaIgual(a?: DiaChamada, b?: DiaChamada) {
+  const ka = Object.keys(a ?? {}), kb = Object.keys(b ?? {});
+  if (ka.length !== kb.length) return false;
+  return ka.every(k => a![k]?.m === b?.[k]?.m && (a![k]?.motivo ?? '') === (b?.[k]?.motivo ?? ''));
+}
+
+function AbaChamada({ t, alunos, data, setData, inicial }: { t: Turma; alunos: Aluno[]; data: string; setData: (d: string) => void; inicial?: DiaChamada }) {
   const { d } = useStore();
   const dia = t.chamadas[data] ?? {};
   const c = contar(t, data, alunos);
+  const alterou = !diaIgual(dia, inicial);
   // Think Aloud: faltava ver que a marcação foi salva e perceber quando a aula escolhida não é a de hoje.
   const [salvo, setSalvo] = useState<{ n: number; texto: string } | null>(null);
   const [limpar, setLimpar] = useState(false);
+  const [desfazer, setDesfazer] = useState(false);
   const ehHoje = data === hoje();
   const NOMES: Record<Marca, string> = { P: 'Presença', F: 'Falta', J: 'Falta justificada' };
   const marcar = (a: Aluno, m: Marca) => {
@@ -56,7 +79,10 @@ function AbaChamada({ t, alunos, data, setData }: { t: Turma; alunos: Aluno[]; d
           <Icone nome="abaixo" />
         </div>
         <p className="chamada-resumo" role="status">Presentes {c.p} · Faltas {c.f} · Justificadas {c.j} · Sem marcar {c.sem}</p>
-        <Botao tipo="secundario" onClick={() => { d({ t: 'marcarTodos', turmaId: t.id, data, ids: alunos.map(a => a.id) }); setSalvo(x => ({ n: (x?.n ?? 0) + 1, texto: `Presenças salvas às ${horaAgora()}` })); }}>Marcar todos presentes</Botao>
+        <span className="botao-com-dica">
+          <Botao tipo="secundario" onClick={() => { d({ t: 'marcarTodos', turmaId: t.id, data, ids: alunos.map(a => a.id) }); setSalvo(x => ({ n: (x?.n ?? 0) + 1, texto: `Presenças salvas às ${horaAgora()}` })); }}>Marcar todos presentes</Botao>
+          <DicaAjuda rotulo="Como funciona marcar todos presentes" titulo="Marcar todos presentes" texto="Começa marcando como presente quem ainda está sem resposta. Depois você pode continuar editando e marcar faltas ou faltas justificadas normalmente." />
+        </span>
       </div>
       <div id="aviso-dia" className={`aviso-dia ${ehHoje ? 'hoje' : 'outro-dia'}`}>
         <Icone nome={ehHoje ? 'feito' : 'alerta'} tam={18} />
@@ -83,11 +109,23 @@ function AbaChamada({ t, alunos, data, setData }: { t: Turma; alunos: Aluno[]; d
         })}
         <div className="chamada-fim">
           <span><Icone nome="feito" tam={18} />Tudo salvo. Não precisa apertar nenhum botão para salvar.</span>
-          <span className="dica-desfazer">Marcou errado? Clique de novo na opção para desmarcar.</span>
+          <span className="dica-desfazer">
+            {alterou
+              ? <>Marcou errado? <button type="button" className="link-texto" onClick={() => setDesfazer(true)}>Clique aqui para desfazer suas alterações e voltar ao estado inicial.</button></>
+              : 'Marcou errado? Clique de novo na opção para desmarcar.'}
+          </span>
           <span className="espaco" />
           <Botao tipo="discreto" icone="lixeira" disabled={c.sem === alunos.length} onClick={() => setLimpar(true)}>Limpar chamada deste dia</Botao>
         </div>
       </div>
+      {desfazer && (
+        <JanelaConfirmacao titulo={`Desfazer alterações de ${data}?`} texto="A chamada deste dia volta exatamente para como estava quando você abriu a tela." icone="alerta" fechar={() => setDesfazer(false)}>
+          <BotoesJanela>
+            <Botao tipo="secundario" largo onClick={() => setDesfazer(false)}>Voltar</Botao>
+            <Botao largo onClick={() => { d({ t: 'restaurarChamada', turmaId: t.id, data, dia: clonarDia(inicial) }); setDesfazer(false); setSalvo(x => ({ n: (x?.n ?? 0) + 1, texto: `Alterações de ${data} desfeitas às ${horaAgora()}` })); }}>Desfazer alterações</Botao>
+          </BotoesJanela>
+        </JanelaConfirmacao>
+      )}
       {limpar && (
         <JanelaConfirmacao titulo={`Limpar a chamada de ${data}?`} texto="Todas as marcações desse dia somem e os alunos voltam para sem marcar." icone="lixeira" perigo fechar={() => setLimpar(false)}>
           <BotoesJanela>
@@ -219,8 +257,16 @@ function AbaDados({ t, alunos, desativar, remover, reativar }: { t: Turma; aluno
       </dl>
       <div className="zona-perigo">
         <div><strong>{t.ativa ? 'Desativar ou remover a turma' : 'Remover a turma'}</strong><p>{t.ativa ? 'Desativar guarda o histórico e dá para reativar depois. Remover apaga a turma para sempre.' : 'A turma já está desativada. Remover apaga a turma para sempre.'}</p></div>
-        {t.ativa ? <Botao tipo="secundario" icone="arquivar" onClick={desativar}>Desativar turma</Botao> : <Botao tipo="secundario" icone="arquivar" onClick={reativar}>Reativar turma</Botao>}
-        <Botao tipo="perigo" icone="lixeira" onClick={remover}>Remover turma</Botao>
+        {t.ativa ? (
+          <span className="botao-com-dica">
+            <Botao tipo="secundario" icone="arquivar" onClick={desativar}>Desativar turma</Botao>
+            <DicaAjuda posicao="cima" rotulo="O que faz Desativar turma" titulo="Desativar turma" texto="Encerra ou pausa a turma mantendo as chamadas e o histórico guardados. É possível reativar depois." />
+          </span>
+        ) : <Botao tipo="secundario" icone="arquivar" onClick={reativar}>Reativar turma</Botao>}
+        <span className="botao-com-dica">
+          <Botao tipo="perigo" icone="lixeira" onClick={remover}>Remover turma</Botao>
+          <DicaAjuda posicao="cima" rotulo="O que faz Remover turma" titulo="Remover turma" texto="Apaga a turma e as chamadas para sempre. Use para turmas criadas por engano." />
+        </span>
       </div>
     </div>
   );
@@ -290,6 +336,13 @@ export default function PaginaTurma() {
   const [tirar, setTirar] = useState<Aluno | null>(null);
   const [janela, setJanela] = useState<'adicionar' | 'desativar' | 'remover' | 'frequencia' | 'saude' | null>(null);
   const gerar = useGerar();
+  // Snapshot único criado em memória no momento em que o usuário abre a página da turma (#/turmas/:id, independente da aba).
+  // Ao sair da página, trocar de turma ou fechar o navegador, o componente desmonta e o snapshot é descartado;
+  // as edições feitas já ficaram salvas no store/localStorage.
+  const snapshotRef = useRef<{ turmaId: string; chamadas: Record<string, DiaChamada> } | null>(null);
+  if (t && snapshotRef.current?.turmaId !== t.id) {
+    snapshotRef.current = { turmaId: t.id, chamadas: clonarChamadas(t.chamadas) };
+  }
   if (!t) return <Pagina><BarraCaminho voltar="/turmas" /></Pagina>;
   const alunos = alunosDaTurma(t, s.alunos);
   const lista = `/turmas/lista/${t.modalidade}`;
@@ -309,7 +362,7 @@ export default function PaginaTurma() {
       <section className="turma-abas">
         <Abas rotulo="Partes da turma" atual={aba} abas={ABAS} onChange={v => setParams({ aba: v }, { replace: true })} />
         <div className="aba-conteudo" role="tabpanel">
-          {aba === 'chamada' && <AbaChamada t={t} alunos={alunos} data={dataEsc} setData={setDataEsc} />}
+          {aba === 'chamada' && <AbaChamada t={t} alunos={alunos} data={dataEsc} setData={setDataEsc} inicial={snapshotRef.current?.chamadas[dataEsc]} />}
           {aba === 'alunos' && <AbaAlunos t={t} alunos={alunos} tirar={setTirar} saude={() => setJanela('saude')} />}
           {aba === 'frequencia' && <AbaFrequencia t={t} alunos={alunos} abrirDia={abrirDia} lista={() => setJanela('frequencia')} />}
           {aba === 'dados' && <AbaDados t={t} alunos={alunos} desativar={() => setJanela('desativar')} remover={() => setJanela('remover')} reativar={() => { d({ t: 'reativarTurma', id: t.id }); aviso(`${t.nome} reativada`); }} />}
